@@ -1,5 +1,5 @@
 /* FastBreak cloud shell. Only the shell is cached; every number comes from the API. */
-var CACHE = 'fb-cloud-v1';
+var CACHE = 'fb-cloud-v2';
 var SHELL = ['./index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
