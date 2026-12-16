@@ -235,6 +235,7 @@ async function renderHome(){
   const h=S.home,t=h.today,y=h.yesterday,m=h.month;
   const avg=t.count?t.sales/t.count:0;
   const hCanc=(h.statuses||[]).filter(s=>['canceled','cancelled','rejected'].indexOf(s.status)>=0).reduce((a,s)=>a+Number(s.n),0);
+  let mCancel=0;try{const rc=await call('fb_orders_page',{p_from:String(h.today_date).slice(0,8)+'01',p_to:h.today_date,p_q:null,p_status:'canceled',p_limit:1,p_offset:0});mCancel=Number(rc.total||0)}catch(e){}
   const ys=Number(y.same_time_sales||0);
   const df=ys?((t.sales-ys)/ys)*100:null;
   let days=[];for(let i=13;i>=0;i--){const dd=addD(h.today_date,-i);const hit=(h.chart||[]).find(c=>String(c.d).slice(0,10)===dd);days.push({d:dd,v:hit?Number(hit.v):0})}
@@ -255,7 +256,7 @@ async function renderHome(){
    '<div class="card tight"><div class="ch" style="padding:13px 13px 0"><h2>الأكثر طلبًا الشهر ده</h2><button class="btn sm gh" onclick="go(\'reports\')">التقارير</button></div>'+
      (h.top_items.length?h.top_items.map((x,i)=>'<div class="row"><span class="bdg grey">'+(i+1)+'</span><div class="gr"><div class="t1">'+esc(x.name)+'</div><div class="t2">'+qf(x.qty)+' وحدة مباعة</div></div><div class="amt num">'+f2(x.total)+'<small>إيراد</small></div></div>').join(''):'<div class="empty">مفيش بيانات</div>')+'</div>'+
    '<div class="card"><div class="kv"><span class="k">مبيعات الشهر</span><b class="num">'+mny(m.sales)+'</b></div>'+
-     '<div class="kv"><span class="k">أوردرات الشهر</span><b class="num">'+itg(m.count)+'</b></div>'+
+     '<div class="kv"><span class="k">أوردرات الشهر'+(mCancel?' (منهم '+itg(mCancel)+' ملغي)':'')+'</span><b class="num">'+itg(Number(m.count)+mCancel)+'</b></div>'+
      '<div class="kv"><span class="k">آخر أوردر وصل</span><b>'+(S.lastOrderAt?tL(S.lastOrderAt):'—')+'</b></div></div>'+
    '<div class="card" style="display:flex;gap:7px"><button class="btn gh sm" style="flex:1" id="ib">ثبّت التطبيق</button><button class="btn gh sm" style="flex:1" id="sb">احفظ اللينك</button></div>'+
    '<div class="fn">الأوردرات شاملة الملغي · المبيعات من غير الملغي<br>البيانات من موقع FastBreak مباشرة</div></div>';
@@ -362,6 +363,7 @@ async function renderMonth(ref){
   const y=Number(cur.slice(0,4)),mo=Number(cur.slice(5,7));
   b.innerHTML='<div class="card"><div class="skel"></div></div>';
   let r;try{r=await call('fb_report_month',{p_year:y,p_month:mo});S.online=true;S.lastOk=Date.now();head()}catch(e){b.innerHTML='<div class="err">'+esc(e.message)+'</div>';return}
+  let mCancel=0;try{const rc=await call('fb_orders_page',{p_from:r.from,p_to:r.to,p_q:null,p_status:'canceled',p_limit:1,p_offset:0});mCancel=Number(rc.total||0)}catch(e){}
   const avg=r.count?r.sales/r.count:0;
   const df=Number(r.prev.sales)?((Number(r.sales)-Number(r.prev.sales))/Number(r.prev.sales))*100:null;
   const mx=Math.max.apply(null,r.days.map(d=>Number(d.v)).concat([1]));
@@ -378,7 +380,7 @@ async function renderMonth(ref){
       (nx<=t.slice(0,7)?'<button class="btn gh sm" data-m="'+nx+'">التالي</button>':'<span style="width:70px"></span>')+'</div>'+
     '<div class="card hero" style="padding:13px"><div class="lbl">مبيعات الشهر</div><div class="big num">'+f2(r.sales)+'<small>ج.م</small></div>'+
       (df===null?'':'<div class="dl '+(df>=0?'up':'down')+'">'+(df>=0?'▲':'▼')+' '+f2(Math.abs(df))+'% عن الشهر اللي فات</div>')+
-      '<div class="g"><div><span>أوردرات</span><b class="num">'+itg(r.count)+'</b></div><div><span>متوسط</span><b class="num">'+f2(avg)+'</b></div><div><span>توصيل</span><b class="num">'+f2(r.delivery)+'</b></div></div></div>'+
+      '<div class="g"><div><span>أوردرات</span><b class="num">'+itg(Number(r.count)+mCancel)+'</b>'+(mCancel?'<i style="font-style:normal;font-size:10px;color:rgba(255,255,255,.6)">منهم '+itg(mCancel)+' ملغي</i>':'')+'</div><div><span>متوسط</span><b class="num">'+f2(avg)+'</b></div><div><span>توصيل</span><b class="num">'+f2(r.delivery)+'</b></div></div></div>'+
     '<div class="card"><div class="ch"><h2>يوم بيوم</h2></div><div class="bars">'+
       r.days.map(d=>'<div class="b'+(d.d===t?' hi':'')+'" style="height:'+Math.max(3,Math.round(Number(d.v)/mx*58))+'px" title="'+dS(d.d)+': '+f2(d.v)+'"></div>').join('')+'</div>'+
       '<div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-top:3px"><span>'+dS(r.from)+'</span><span>'+dS(r.to)+'</span></div></div>'+
