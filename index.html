@@ -286,7 +286,7 @@ async function loadOrders(fresh){
   try{
     const needC=fresh&&!stFilter;
     const [r,rc]=await Promise.all([
-      call('fb_orders_page',{p_from:o.from||null,p_to:o.to||null,p_q:o.q||null,p_status:(STQ[stFilter]||stFilter)||null,p_limit:25,p_offset:fresh?0:o.offset}),
+      call('fb_orders_page',{p_from:o.from||null,p_to:o.to||null,p_q:o.q||null,p_status:(STQ[stFilter]||stFilter)||null,p_limit:/^\d+$/.test((o.q||'').trim().replace(/^#/,''))?100:25,p_offset:fresh?0:o.offset}),
       needC?call('fb_orders_page',{p_from:o.from||null,p_to:o.to||null,p_q:o.q||null,p_status:'canceled',p_limit:1,p_offset:0}).catch(()=>null):Promise.resolve(null)
     ]);
     o.cancel_total=needC&&rc?Number(rc.total||0):0;
@@ -297,18 +297,25 @@ async function loadOrders(fresh){
 }
 function paintOrders(){
   const o=S.orders;
+  const qn=(o.q||'').trim().replace(/^#/,''), numOnly=/^\d+$/.test(qn);
+  const list=numOnly?o.rows.filter(x=>String(x.no)===qn):o.rows;
   const isCancel=(STQ[stFilter]||stFilter)==='canceled'||(STQ[stFilter]||stFilter)==='cancelled';
   const cc=Number(o.cancel_total||0), saleN=Math.max(0,Number(o.total||0)-cc);
-  const head_='<div style="display:flex;gap:6px;padding:0 13px 7px;font-size:11.5px;color:var(--muted);flex-wrap:wrap"><span>'+itg(isCancel?o.total:saleN)+' أوردر</span><span>•</span>'+(isCancel?'<span>مش داخل في المبيعات</span>':'<span>مبيعات '+f2(o.sum||0)+' ج.م</span>')+(cc&&!isCancel?'<span>•</span><span>منهم '+itg(cc)+' ملغي</span>':'')+'</div>';
-  const rows=o.rows.map(x=>{
+  const sumNum=list.reduce((a,x)=>a+Number(x.total||0),0);
+  const head_=numOnly
+    ? '<div style="display:flex;gap:6px;padding:0 13px 7px;font-size:11.5px;color:var(--muted);flex-wrap:wrap"><span>'+itg(list.length)+' أوردر برقم '+esc(qn)+'</span>'+(list.length?'<span>•</span><span>إجمالي '+f2(sumNum)+' ج.م</span>':'')+'</div>'
+    : '<div style="display:flex;gap:6px;padding:0 13px 7px;font-size:11.5px;color:var(--muted);flex-wrap:wrap"><span>'+itg(isCancel?o.total:saleN)+' أوردر</span><span>•</span>'+(isCancel?'<span>مش داخل في المبيعات</span>':'<span>مبيعات '+f2(o.sum||0)+' ج.م</span>')+(cc&&!isCancel?'<span>•</span><span>منهم '+itg(cc)+' ملغي</span>':'')+'</div>';
+  const rows=list.map(x=>{
     const items=(x.items||[]).slice(0,3).map(i=>i.name).join(' + ');
     return '<div class="row" onclick="openOrder(\''+x.id+'\')"><div class="gr">'+
       '<div class="t1">'+(esc(x.customer)||'عميل')+' <span style="color:var(--muted);font-weight:400;font-size:11.5px">#'+itg(x.no)+'</span></div>'+
       '<div class="t2">'+esc(items)+(items?' • ':'')+(range!=='today'?dS(x.date)+' • ':'')+tL(x.at)+'</div>'+
       '<div style="margin-top:3px"><span class="bdg '+stC(x.status)+'">'+esc(stL(x.status))+'</span></div></div>'+
       '<div class="amt num">'+f2(x.total)+'<small>'+tL(x.at)+'</small></div></div>'}).join('');
-  document.getElementById('ol').innerHTML=head_+'<div class="card tight">'+(rows||'<div class="empty">مفيش أوردرات في الفترة دي</div>')+'</div>'+
-    (o.done?'':'<div style="padding:0 13px 15px"><button class="btn gh" onclick="loadOrders(false)">حمّل أكتر</button></div>')+'<div class="fn">الأوردرات شاملة الملغي · المبيعات من غير الملغي</div>';
+  const empty=numOnly?('مفيش أوردر برقم '+esc(qn)+(o.done?'':' في آخر '+itg(o.rows.length)+' أوردر')):'مفيش أوردرات في الفترة دي';
+  const hint=o.q?'<div class="fn" style="padding:0 13px 8px;color:var(--muted)">بتدور على رقم أوردر؟ اكتب الرقم لوحده</div>':'';
+  document.getElementById('ol').innerHTML=hint+head_+'<div class="card tight">'+(rows||'<div class="empty">'+empty+'</div>')+'</div>'+
+    (o.done||numOnly?'':'<div style="padding:0 13px 15px"><button class="btn gh" onclick="loadOrders(false)">حمّل أكتر</button></div>')+'<div class="fn">الأوردرات شاملة الملغي · المبيعات من غير الملغي</div>';
 }
 async function openOrder(id){
   const s=showSheet('الأوردر','<div class="empty">جارٍ التحميل…</div>');
