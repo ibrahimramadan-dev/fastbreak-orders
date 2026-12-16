@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="frame-ancestors 'none'">
 <title>FastBreak | متابعة المطعم</title>
 <meta name="description" content="متابعة أوردرات وتقارير مطعم FastBreak">
 <meta name="theme-color" content="#0E3B33">
@@ -64,7 +65,7 @@ input{font-family:inherit;font-size:16px}
 .bdg.grey{background:#EEECE5;color:var(--muted)}
 .pill{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:#fff;color:#22332C;white-space:nowrap}
 .pill.on{background:var(--green);border-color:var(--green);color:#fff}
-.pills{display:flex;gap:6px;overflow-x:auto;padding:2px 13px 9px;scrollbar-width:none}
+.pills{display:flex;flex-wrap:wrap;gap:6px;padding:2px 13px 9px}
 .pills::-webkit-scrollbar{display:none}
 .srch{display:flex;align-items:center;gap:7px;background:#fff;border:1px solid var(--line);border-radius:11px;padding:8px 11px;margin:0 13px 9px}
 .srch input{border:0;outline:0;flex:1;background:none;font-size:15px}
@@ -79,6 +80,7 @@ input{font-family:inherit;font-size:16px}
 .bars .b{flex:1;background:var(--green3);border-radius:4px 4px 2px 2px;min-height:4px}
 .bars .b.hi{background:linear-gradient(180deg,var(--gold),var(--gold2))}
 .bl{display:flex;gap:3px;margin-top:4px}
+.stale .num,.stale .big,.stale .bars,.stale .bar,.stale .amt{opacity:.45}
 .bd{display:flex;gap:3px;margin-top:2px}
 .bd span{flex:1;text-align:center;font-size:8.5px;color:var(--muted);white-space:nowrap;overflow:hidden}
 .bd span.td{color:var(--green);font-weight:700}
@@ -137,6 +139,7 @@ input{font-family:inherit;font-size:16px}
   </div>
 </div>
 <script>
+if(top!==self){try{top.location=self.location}catch(e){}}
 'use strict';
 const API='https://teftmixtzddhdjavopbf.supabase.co/rest/v1/rpc/';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRlZnRtaXh0emRkaGRqYXZvcGJmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2MzEwNjAsImV4cCI6MjExMjIwNzA2MH0.23dwOxIDfZ5wlxUgCmz5oGtJhxJxNSseG5GTx-3gKVc';
@@ -215,10 +218,12 @@ function go(v){S.view=v;document.querySelectorAll('#nav button').forEach(b=>b.cl
   window.scrollTo({top:0})}
 function head(){
   const last=S.lastOk?tL(S.lastOk):'';
-  document.getElementById('sub').textContent=(S.online?'بيحدث لحظي':'مفيش اتصال')+(last?' • آخر تحديث '+last:'');
+  const why=!S.online?(S.errKind==='server'?'سيرفر المطعم مش بيرد':'مفيش نت'):'بيحدث لحظي';
+  document.getElementById('sub').textContent=why+(last?(S.online?' • آخر تحديث ':' • أرقام قديمة من ')+last:'');
+  document.body.classList.toggle('stale',!S.online);
   const c=document.getElementById('chip');
   c.className='chip '+(S.online?'on':'off');
-  c.innerHTML='<i></i>'+(S.online?'متصل':'مفيش اتصال');
+  c.innerHTML='<i></i>'+(S.online?'متصل':'مش متصل');
 }
 /* ---------------- home ---------------- */
 async function renderHome(){
@@ -233,7 +238,6 @@ async function renderHome(){
   const ys=Number(y.same_time_sales||0);
   const df=ys?((t.sales-ys)/ys)*100:null;
   let days=[];for(let i=13;i>=0;i--){const dd=addD(h.today_date,-i);const hit=(h.chart||[]).find(c=>String(c.d).slice(0,10)===dd);days.push({d:dd,v:hit?Number(hit.v):0})}
-  const fz=days.findIndex(x=>x.v>0);if(fz>0&&days.length-fz>=3)days=days.slice(fz);
   const mx=Math.max.apply(null,days.map(x=>x.v).concat([1]));
   v.innerHTML='<div class="screen">'+
    '<div class="card hero"><div class="lbl">مبيعات النهاردة</div>'+
@@ -242,7 +246,7 @@ async function renderHome(){
      '<div class="g"><div><span>أوردرات</span><b class="num">'+itg(t.all_count||t.count)+'</b>'+(hCanc?'<i style="font-style:normal;font-size:10px;color:rgba(255,255,255,.6)">منهم '+itg(hCanc)+' ملغي</i>':'')+'</div>'+
      '<div><span>متوسط الأوردر</span><b class="num">'+f2(avg)+'</b></div>'+
      '<div><span>توصيل</span><b class="num">'+f2(t.delivery)+'</b></div></div></div>'+
-   '<div class="card"><div class="ch"><h2>مبيعات آخر '+days.length+' يوم</h2><span class="bdg gold">أعلى يوم '+f2(mx)+'</span></div>'+
+   '<div class="card"><div class="ch"><h2>مبيعات آخر ١٤ يوم</h2><span class="bdg gold">أعلى يوم '+f2(mx)+'</span></div>'+
      '<div class="bars">'+days.map(x=>'<div class="b'+(x.d===h.today_date?' hi':'')+'" style="height:'+(x.v?Math.max(6,Math.round(x.v/mx*56)):2)+'px" title="'+dS(x.d)+': '+f2(x.v)+'"></div>').join('')+'</div>'+
      (days.length<=7?'<div class="bl">'+days.map(x=>'<span>'+itg(x.v)+'</span>').join('')+'</div>':'')+
      '<div class="bd">'+days.map(x=>'<span'+(x.d===h.today_date?' class="td"':'')+'>'+dS(x.d)+'</span>').join('')+'</div>'+'<div class="kv" style="margin-top:8px"><span class="k">مبيعات الشهر لحد النهاردة</span><b class="num">'+f2(m.sales)+' ج.م</b></div></div>'+
@@ -254,7 +258,7 @@ async function renderHome(){
      '<div class="kv"><span class="k">أوردرات الشهر</span><b class="num">'+itg(m.count)+'</b></div>'+
      '<div class="kv"><span class="k">آخر أوردر وصل</span><b>'+(S.lastOrderAt?tL(S.lastOrderAt):'—')+'</b></div></div>'+
    '<div class="card" style="display:flex;gap:7px"><button class="btn gh sm" style="flex:1" id="ib">ثبّت التطبيق</button><button class="btn gh sm" style="flex:1" id="sb">احفظ اللينك</button></div>'+
-   '<div class="fn">البيانات من موقع FastBreak مباشرة</div></div>';
+   '<div class="fn">الأوردرات شاملة الملغي · المبيعات من غير الملغي<br>البيانات من موقع FastBreak مباشرة</div></div>';
   wireInstall();
 }
 /* ---------------- orders ---------------- */
@@ -272,20 +276,21 @@ function renderOrders(reset){
   v.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{range=b.dataset.r;renderOrders(true)});
   v.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{stFilter=stFilter===b.dataset.s?'':b.dataset.s;renderOrders(true)});
   const q=document.getElementById('oq');let tm=null;
-  q.oninput=()=>{clearTimeout(tm);tm=setTimeout(()=>{S.orders.q=q.value.trim();renderOrders(false);loadOrders(true)},350)};
+  q.oninput=()=>{clearTimeout(tm);tm=setTimeout(()=>{S.orders.q=q.value.trim();S.orders.rows=[];S.orders.offset=0;S.orders.done=false;loadOrders(true)},350)};
   loadOrders(!o.rows.length);
 }
 async function loadOrders(fresh){
   const o=S.orders;if(o.loading)return;o.loading=true;
   try{const r=await call('fb_orders_page',{p_from:o.from||null,p_to:o.to||null,p_q:o.q||null,p_status:(STQ[stFilter]||stFilter)||null,p_limit:25,p_offset:fresh?0:o.offset});
-    o.rows=fresh?r.rows:o.rows.concat(r.rows);o.total=r.total;o.offset=o.rows.length;o.done=o.rows.length>=r.total||r.rows.length<25;o.sum=r.sum;
+    o.rows=fresh?r.rows:o.rows.concat(r.rows);o.total=r.total;o.offset=o.rows.length;o.done=o.rows.length>=r.total||r.rows.length<25;o.sum=r.sum;o.cancel_count=r.cancel_count||0;o.cancel_sum=r.cancel_sum||0;
     S.online=true;S.lastOk=Date.now();head();paintOrders();
   }catch(e){S.online=false;head();document.getElementById('ol').innerHTML='<div class="err" style="margin:13px">مفيش اتصال — '+esc(e.message)+'</div>'}
   finally{o.loading=false}
 }
 function paintOrders(){
   const o=S.orders;
-  const head_='<div style="display:flex;gap:7px;padding:0 13px 7px;font-size:11.5px;color:var(--muted)"><span>'+itg(o.total)+' أوردر</span><span>•</span><span>إجمالي '+f2(o.sum||0)+' ج.م</span></div>';
+  const isCancel=(STQ[stFilter]||stFilter)==='canceled'||(STQ[stFilter]||stFilter)==='cancelled';
+  const head_='<div style="display:flex;gap:6px;padding:0 13px 7px;font-size:11.5px;color:var(--muted);flex-wrap:wrap"><span>'+itg(o.total)+' أوردر</span><span>•</span>'+(isCancel?'<span>مش داخل في المبيعات</span>':'<span>مبيعات '+f2(o.sum||0)+' ج.م (من غير الملغي)</span>')+'</div>';
   const rows=o.rows.map(x=>{
     const items=(x.items||[]).slice(0,3).map(i=>i.name).join(' + ');
     return '<div class="row" onclick="openOrder(\''+x.id+'\')"><div class="gr">'+
@@ -294,7 +299,7 @@ function paintOrders(){
       '<div style="margin-top:3px"><span class="bdg '+stC(x.status)+'">'+esc(stL(x.status))+'</span></div></div>'+
       '<div class="amt num">'+f2(x.total)+'<small>'+tL(x.at)+'</small></div></div>'}).join('');
   document.getElementById('ol').innerHTML=head_+'<div class="card tight">'+(rows||'<div class="empty">مفيش أوردرات في الفترة دي</div>')+'</div>'+
-    (o.done?'':'<div style="padding:0 13px 15px"><button class="btn gh" onclick="loadOrders(false)">حمّل أكتر</button></div>');
+    (o.done?'':'<div style="padding:0 13px 15px"><button class="btn gh" onclick="loadOrders(false)">حمّل أكتر</button></div>')+'<div class="fn">الأوردرات شاملة الملغي · المبيعات من غير الملغي</div>';
 }
 async function openOrder(id){
   const s=showSheet('الأوردر','<div class="empty">جارٍ التحميل…</div>');
@@ -330,7 +335,8 @@ async function renderDay(date){
   const avg=r.count?r.sales/r.count:0;
   const canc=(r.statuses||[]).filter(s=>['canceled','cancelled','rejected'].indexOf(s.status)>=0).reduce((a,s)=>a+Number(s.n),0);
   const mx=Math.max.apply(null,r.items.map(i=>Number(i.qty)).concat([1]));
-  const mh=Math.max.apply(null,r.hours.map(h=>Number(h.n)).concat([1]));
+  const hoursArr=Array.from({length:24},(_,i)=>{const f=(r.hours||[]).filter(x=>Number(x.h)===i)[0];return {h:i,n:f?Number(f.n):0}});
+  const mh=Math.max.apply(null,hoursArr.map(h=>h.n).concat([1]));
   const dateBar='<div class="card" style="display:flex;align-items:center;justify-content:space-between;padding:9px 11px">'+
       '<button class="btn gh sm" data-d="-1">السابق</button><b style="font-size:13.5px">'+dL(t)+'</b>'+
       (t<td0?'<button class="btn gh sm" data-d="1">التالي</button>':'<button class="btn gh sm" disabled style="opacity:.4">التالي</button>')+'</div>';
@@ -340,11 +346,12 @@ async function renderDay(date){
       '<div class="g"><div><span>أوردرات</span><b class="num">'+itg(r.all_count||r.count)+'</b>'+(canc?'<i style="font-style:normal;font-size:10px;color:rgba(255,255,255,.6)">منهم '+itg(canc)+' ملغي</i>':'')+'</div><div><span>متوسط</span><b class="num">'+f2(avg)+'</b></div><div><span>توصيل</span><b class="num">'+f2(r.delivery)+'</b></div></div></div>'+
     '<div class="card"><div class="ch"><h2>حالات الأوردرات</h2></div>'+
       (r.statuses.length?r.statuses.map(s=>'<div class="kv"><span class="k">'+esc(stL(s.status))+'</span><b class="num">'+itg(s.n)+'</b></div>').join(''):'<div class="empty">مفيش أوردرات</div>')+'</div>'+
-    '<div class="card"><div class="ch"><h2>الأصناف</h2></div>'+
+    '<div class="card"><div class="ch"><h2>الأصناف'+(r.items.length>=12?' (أعلى '+r.items.length+' صنف)':'')+'</h2></div>'+
       (r.items.length?r.items.map(i=>'<div style="margin-bottom:7px"><div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:2px"><span>'+esc(i.name)+' </span><b class="num">'+qf(i.qty)+' وحدة · '+f2(i.total)+'</b></div>'+
         '<div class="bar"><i style="width:'+Math.round(Number(i.qty)/mx*100)+'%"></i></div></div>').join(''):'<div class="empty">مفيش أصناف</div>')+'</div>'+
-    '<div class="card"><div class="ch"><h2>أوقات الأوردرات</h2></div><div class="bars">'+
-      r.hours.map(h=>'<div class="b" style="height:'+Math.max(3,Math.round(Number(h.n)/mh*56))+'px" title="'+h.h+': '+h.n+'"></div>').join('')+'</div></div>';
+    '<div class="card"><div class="ch"><h2>أوقات الأوردرات</h2><span class="bdg gold">أعلى ساعة '+itg(mh)+' أوردر</span></div><div class="bars">'+
+      hoursArr.map(h=>'<div class="b" style="height:'+Math.max(3,Math.round(h.n/mh*56))+'px" title="'+h.h+':00 — '+itg(h.n)+' أوردر"></div>').join('')+'</div>'+
+      '<div class="bd">'+hoursArr.map(h=>'<span>'+(h.h%4===0?h.h:'')+'</span>').join('')+'</div></div>';
   b.querySelectorAll('[data-d]').forEach(x=>x.onclick=()=>renderDay(addD(t,Number(x.dataset.d))));
 }
 async function renderMonth(ref){
@@ -358,6 +365,11 @@ async function renderMonth(ref){
   const mi=Math.max.apply(null,r.items.map(i=>Number(i.qty)).concat([1]));
   const pr=mo===1?(y-1)+'-12':y+'-'+String(mo-1).padStart(2,'0');
   const nx=mo===12?(y+1)+'-01':y+'-'+String(mo+1).padStart(2,'0');
+  if(!r.count){b.innerHTML='<div class="card" style="display:flex;align-items:center;justify-content:space-between;padding:9px 11px">'+
+      '<button class="btn gh sm" data-m="'+pr+'">السابق</button><b style="font-size:13.5px">'+MO[mo-1]+' '+y+'</b>'+
+      (nx<=t.slice(0,7)?'<button class="btn gh sm" data-m="'+nx+'">التالي</button>':'<span style="width:70px"></span>')+'</div>'+
+    '<div class="card"><div style="text-align:center;padding:24px 10px"><div style="font-weight:700;font-size:15px">مفيش أوردرات في الشهر ده</div><div style="color:var(--muted);font-size:12.5px;margin-top:5px">'+MO[mo-1]+' '+y+'</div></div></div>';
+    b.querySelectorAll('[data-m]').forEach(x=>x.onclick=()=>renderMonth(x.dataset.m));return}
   b.innerHTML='<div class="card" style="display:flex;align-items:center;justify-content:space-between;padding:9px 11px">'+
       '<button class="btn gh sm" data-m="'+pr+'">السابق</button><b style="font-size:13.5px">'+MO[mo-1]+' '+y+'</b>'+
       (nx<=t.slice(0,7)?'<button class="btn gh sm" data-m="'+nx+'">التالي</button>':'<span style="width:70px"></span>')+'</div>'+
@@ -433,7 +445,7 @@ function addSheet(){
 /* ---------------- live + pwa ---------------- */
 let liveT=null,dp=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e});
-function setOnline(ok){S.online=ok;head()}
+function setOnline(ok,kind){S.online=ok;if(!ok)S.errKind=kind||S.errKind||'net';head()}
 async function tick(){
   if(document.hidden||!S.token)return;
   try{
@@ -444,7 +456,7 @@ async function tick(){
       const had=o.rows.length?o.rows[0].id:null;
       if(newest!==had||r.total!==o.total){
         const grew=r.rows.length>o.rows.length||(newest&&newest!==had);
-        o.rows=r.rows;o.total=r.total;o.offset=r.rows.length;o.done=o.rows.length>=r.total;o.sum=r.sum;paintOrders();
+        o.rows=r.rows;o.total=r.total;o.offset=r.rows.length;o.done=o.rows.length>=r.total;o.sum=r.sum;o.cancel_count=r.cancel_count||0;o.cancel_sum=r.cancel_sum||0;paintOrders();
         if(grew&&had){toast('وصل أوردر جديد');const el=document.getElementById('ol');if(el){el.style.transition='background .25s';el.style.background='#FCF0D8';setTimeout(()=>{el.style.background=''},1500)}}
       }
     }else if(S.view==='home'){
@@ -454,11 +466,13 @@ async function tick(){
       if(changed)renderHome();else head();
     }
     S.lastOk=Date.now();setOnline(true);
-  }catch(e){setOnline(false)}
+  }catch(e){setOnline(false,(e&&e.name==='TypeError')?'net':'server')}
 }
-function startLive(){if(liveT)clearInterval(liveT);liveT=setInterval(tick,5000);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
-  window.addEventListener('online',()=>tick());window.addEventListener('offline',()=>setOnline(false));}
+let liveDelay=5000;
+function scheduleTick(){if(liveT)clearTimeout(liveT);const j=Math.round(liveDelay*0.2*(Math.random()*2-1));liveT=setTimeout(async()=>{await tick();scheduleTick()},Math.max(3000,liveDelay+j))}
+function startLive(){liveDelay=5000;scheduleTick();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){liveDelay=5000;scheduleTick();tick()}});
+  window.addEventListener('online',()=>{liveDelay=5000;scheduleTick();tick()});window.addEventListener('offline',()=>setOnline(false,'net'));}
 function wireInstall(){
   const b=document.getElementById('ib');
   if(b)b.onclick=async()=>{
