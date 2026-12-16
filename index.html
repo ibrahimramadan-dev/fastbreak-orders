@@ -159,7 +159,7 @@ const MO=['يناير','فبراير','مارس','أبريل','مايو','يون
 function dL(iso){if(!iso)return '';const p=String(iso).slice(0,10).split('-').map(Number);return p[2]+' '+MO[p[1]-1]+' '+p[0]}
 function dS(iso){if(!iso)return '';const p=String(iso).slice(0,10).split('-').map(Number);return p[2]+'/'+p[1]}
 function tL(ts){if(!ts)return '';try{return new Intl.DateTimeFormat('ar-EG-u-nu-latn',{hour:'2-digit',minute:'2-digit',timeZone:TZ}).format(new Date(ts))}catch(e){return ''}}
-const ST={new:'جديد',preparing:'بيتجهز',ready:'جاهز',delivered:'اتسلّم',done:'اتسلّم',completed:'اتسلّم',cancelled:'ملغي',canceled:'ملغي',rejected:'مرفوض',out_for_delivery:'في الطريق',pending:'مستني'};
+const ST={new:'جديد',preparing:'بيتجهز',ready:'جاهز',delivered:'اتسلّم',done:'اتسلّم',completed:'اتسلّم',cancelled:'ملغي',canceled:'ملغي',rejected:'مرفوض',out_for_delivery:'في الطريق',onway:'في الطريق',on_way:'في الطريق',pending:'مستني'};
 const stL=s=>ST[s]||s||'—';
 const stC=s=>/cancel|reject|ملغي|مرفوض/.test(String(s))?'red':/deliver|done|complete|اتسلّم/.test(String(s))?'grey':'gold';
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
