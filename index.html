@@ -284,8 +284,12 @@ function renderOrders(reset){
 async function loadOrders(fresh){
   const o=S.orders;if(o.loading)return;o.loading=true;
   try{
-    if(fresh&&!stFilter){try{const rc=await call('fb_orders_page',{p_from:o.from||null,p_to:o.to||null,p_q:o.q||null,p_status:'canceled',p_limit:1,p_offset:0});o.cancel_total=rc.total||0}catch(e){o.cancel_total=0}}else o.cancel_total=0;
-    const r=await call('fb_orders_page',{p_from:o.from||null,p_to:o.to||null,p_q:o.q||null,p_status:(STQ[stFilter]||stFilter)||null,p_limit:25,p_offset:fresh?0:o.offset});
+    const needC=fresh&&!stFilter;
+    const [r,rc]=await Promise.all([
+      call('fb_orders_page',{p_from:o.from||null,p_to:o.to||null,p_q:o.q||null,p_status:(STQ[stFilter]||stFilter)||null,p_limit:25,p_offset:fresh?0:o.offset}),
+      needC?call('fb_orders_page',{p_from:o.from||null,p_to:o.to||null,p_q:o.q||null,p_status:'canceled',p_limit:1,p_offset:0}).catch(()=>null):Promise.resolve(null)
+    ]);
+    o.cancel_total=needC&&rc?Number(rc.total||0):0;
     o.rows=fresh?r.rows:o.rows.concat(r.rows);o.total=r.total;o.offset=o.rows.length;o.done=o.rows.length>=r.total||r.rows.length<25;o.sum=r.sum;o.cancel_count=r.cancel_count||0;o.cancel_sum=r.cancel_sum||0;
     S.online=true;S.lastOk=Date.now();head();paintOrders();
   }catch(e){S.online=false;head();document.getElementById('ol').innerHTML='<div class="err" style="margin:13px">مفيش اتصال — '+esc(e.message)+'</div>'}
