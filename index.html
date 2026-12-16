@@ -281,7 +281,9 @@ function renderOrders(reset){
 }
 async function loadOrders(fresh){
   const o=S.orders;if(o.loading)return;o.loading=true;
-  try{const r=await call('fb_orders_page',{p_from:o.from||null,p_to:o.to||null,p_q:o.q||null,p_status:(STQ[stFilter]||stFilter)||null,p_limit:25,p_offset:fresh?0:o.offset});
+  try{
+    if(fresh&&!stFilter){try{const rc=await call('fb_orders_page',{p_from:o.from||null,p_to:o.to||null,p_q:o.q||null,p_status:'canceled',p_limit:1,p_offset:0});o.cancel_total=rc.total||0}catch(e){o.cancel_total=0}}else o.cancel_total=0;
+    const r=await call('fb_orders_page',{p_from:o.from||null,p_to:o.to||null,p_q:o.q||null,p_status:(STQ[stFilter]||stFilter)||null,p_limit:25,p_offset:fresh?0:o.offset});
     o.rows=fresh?r.rows:o.rows.concat(r.rows);o.total=r.total;o.offset=o.rows.length;o.done=o.rows.length>=r.total||r.rows.length<25;o.sum=r.sum;o.cancel_count=r.cancel_count||0;o.cancel_sum=r.cancel_sum||0;
     S.online=true;S.lastOk=Date.now();head();paintOrders();
   }catch(e){S.online=false;head();document.getElementById('ol').innerHTML='<div class="err" style="margin:13px">مفيش اتصال — '+esc(e.message)+'</div>'}
@@ -290,7 +292,8 @@ async function loadOrders(fresh){
 function paintOrders(){
   const o=S.orders;
   const isCancel=(STQ[stFilter]||stFilter)==='canceled'||(STQ[stFilter]||stFilter)==='cancelled';
-  const head_='<div style="display:flex;gap:6px;padding:0 13px 7px;font-size:11.5px;color:var(--muted);flex-wrap:wrap"><span>'+itg(o.total)+' أوردر</span><span>•</span>'+(isCancel?'<span>مش داخل في المبيعات</span>':'<span>مبيعات '+f2(o.sum||0)+' ج.م (من غير الملغي)</span>')+'</div>';
+  const cc=Number(o.cancel_total||0), saleN=Math.max(0,Number(o.total||0)-cc);
+  const head_='<div style="display:flex;gap:6px;padding:0 13px 7px;font-size:11.5px;color:var(--muted);flex-wrap:wrap"><span>'+itg(isCancel?o.total:saleN)+' أوردر</span><span>•</span>'+(isCancel?'<span>مش داخل في المبيعات</span>':'<span>مبيعات '+f2(o.sum||0)+' ج.م</span>')+(cc&&!isCancel?'<span>•</span><span>منهم '+itg(cc)+' ملغي</span>':'')+'</div>';
   const rows=o.rows.map(x=>{
     const items=(x.items||[]).slice(0,3).map(i=>i.name).join(' + ');
     return '<div class="row" onclick="openOrder(\''+x.id+'\')"><div class="gr">'+
@@ -456,7 +459,7 @@ async function tick(){
       const had=o.rows.length?o.rows[0].id:null;
       if(newest!==had||r.total!==o.total){
         const grew=r.rows.length>o.rows.length||(newest&&newest!==had);
-        o.rows=r.rows;o.total=r.total;o.offset=r.rows.length;o.done=o.rows.length>=r.total;o.sum=r.sum;o.cancel_count=r.cancel_count||0;o.cancel_sum=r.cancel_sum||0;paintOrders();
+        o.rows=r.rows;o.total=r.total;o.offset=r.rows.length;o.done=o.rows.length>=r.total;o.sum=r.sum;o.cancel_count=r.cancel_count||0;o.cancel_sum=r.cancel_sum||0;if(!stFilter){try{const rc=await call('fb_orders_page',{p_from:o.from||null,p_to:o.to||null,p_q:o.q||null,p_status:'canceled',p_limit:1,p_offset:0});o.cancel_total=rc.total||0}catch(e){}}paintOrders();
         if(grew&&had){toast('وصل أوردر جديد');const el=document.getElementById('ol');if(el){el.style.transition='background .25s';el.style.background='#FCF0D8';setTimeout(()=>{el.style.background=''},1500)}}
       }
     }else if(S.view==='home'){
