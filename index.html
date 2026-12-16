@@ -76,9 +76,12 @@ input{font-family:inherit;font-size:16px}
 .bar{height:6px;border-radius:99px;background:var(--greenL);overflow:hidden}
 .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--green3),var(--green));border-radius:99px}
 .bars{display:flex;align-items:flex-end;gap:3px;height:66px;padding-top:5px}
-.bars .b{flex:1;background:var(--greenL);border-radius:4px 4px 2px 2px;min-height:4px}
+.bars .b{flex:1;background:var(--green3);border-radius:4px 4px 2px 2px;min-height:4px}
 .bars .b.hi{background:linear-gradient(180deg,var(--gold),var(--gold2))}
-.bl{display:flex;gap:3px;margin-top:3px}
+.bl{display:flex;gap:3px;margin-top:4px}
+.bd{display:flex;gap:3px;margin-top:2px}
+.bd span{flex:1;text-align:center;font-size:8.5px;color:var(--muted);white-space:nowrap;overflow:hidden}
+.bd span.td{color:var(--green);font-weight:700}
 .bl span{flex:1;text-align:center;font-size:9px;color:var(--muted);overflow:hidden;white-space:nowrap}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--green);color:#fff;border:0;border-radius:11px;padding:11px 15px;font-weight:700;font-size:14.5px;width:100%}
 .btn:disabled{opacity:.55}
@@ -239,8 +242,8 @@ async function renderHome(){
      '<div><span>توصيل</span><b class="num">'+f2(t.delivery)+'</b></div></div></div>'+
    '<div class="card"><div class="ch"><h2>مبيعات آخر '+days.length+' يوم</h2><span class="bdg gold">أعلى يوم '+f2(mx)+'</span></div>'+
      '<div class="bars">'+days.map(x=>'<div class="b'+(x.d===h.today_date?' hi':'')+'" style="height:'+(x.v?Math.max(6,Math.round(x.v/mx*56)):2)+'px" title="'+dS(x.d)+': '+f2(x.v)+'"></div>').join('')+'</div>'+
-     '<div class="bl">'+days.map(x=>'<span>'+itg(x.v)+'</span>').join('')+'</div>'+
-     '<div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:2px"><span>'+dS(days[0].d)+'</span>'+(days.length>4?'<span>'+dS(days[Math.floor((days.length-1)/2)].d)+'</span>':'')+'<span>النهاردة</span></div>'+'<div class="kv" style="margin-top:8px"><span class="k">مبيعات الشهر لحد النهاردة</span><b class="num">'+f2(m.sales)+' ج.م</b></div></div>'+
+     (days.length<=7?'<div class="bl">'+days.map(x=>'<span>'+itg(x.v)+'</span>').join('')+'</div>':'')+
+     '<div class="bd">'+days.map(x=>'<span'+(x.d===h.today_date?' class="td"':'')+'>'+dS(x.d)+'</span>').join('')+'</div>'+'<div class="kv" style="margin-top:8px"><span class="k">مبيعات الشهر لحد النهاردة</span><b class="num">'+f2(m.sales)+' ج.م</b></div></div>'+
    '<div class="card"><div class="ch"><h2>حالة أوردرات النهاردة</h2></div>'+
      (h.statuses.length?h.statuses.map(s=>'<div class="kv"><span class="k">'+esc(stL(s.status))+'</span><b class="num">'+itg(s.n)+'</b></div>').join(''):'<div class="empty">مفيش أوردرات النهاردة</div>')+'</div>'+
    '<div class="card tight"><div class="ch" style="padding:13px 13px 0"><h2>الأكثر طلبًا الشهر ده</h2><button class="btn sm gh" onclick="go(\'reports\')">التقارير</button></div>'+
