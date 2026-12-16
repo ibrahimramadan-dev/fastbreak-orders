@@ -277,7 +277,7 @@ async function renderHome(){
    '<div class="card"><div class="ch"><h2>حالة أوردرات النهاردة</h2></div>'+
      (h.statuses.length?h.statuses.map(s=>'<div class="kv"><span class="k">'+esc(stL(s.status))+'</span><b class="num">'+itg(s.n)+'</b></div>').join(''):'<div class="empty">مفيش أوردرات النهاردة</div>')+'</div>'+
    '<div class="card tight"><div class="ch" style="padding:13px 13px 0"><h2>الأكثر طلبًا الشهر ده</h2>'+(perms().reports?'<button class="btn sm gh" onclick="go(\'reports\')">التقارير</button>':'')+'</div>'+
-     (h.top_items.length?h.top_items.map((x,i)=>'<div class="row"><span class="bdg grey">'+(i+1)+'</span><div class="gr"><div class="t1">'+esc(x.name)+'</div><div class="t2">'+qf(x.qty)+' وحدة مباعة</div>'+(mo?'<div class="amt num">'+f2(x.total)+'<small>إيراد</small></div>':'')+'</div>').join(''):'<div class="empty">مفيش بيانات</div>')+'</div>'+
+     (h.top_items.length?h.top_items.map((x,i)=>'<div class="row"><span class="bdg grey">'+(i+1)+'</span><div class="gr"><div class="t1">'+esc(x.name)+'</div><div class="t2">'+qf(x.qty)+' وحدة مباعة</div></div>'+(mo?'<div class="amt num">'+f2(x.total)+'<small>إيراد</small></div>':'')+'</div>').join(''):'<div class="empty">مفيش بيانات</div>')+'</div>'+
    '<div class="card">'+(mo?'<div class="kv"><span class="k">مبيعات الشهر</span><b class="num">'+mny(m.sales)+'</b></div>':'')+
      '<div class="kv"><span class="k">أوردرات الشهر'+(mCancel?' (منهم '+itg(mCancel)+' ملغي)':'')+'</span><b class="num">'+itg(Number(m.count)+mCancel)+'</b></div>'+
      '<div class="kv"><span class="k">آخر أوردر وصل</span><b>'+(S.lastOrderAt?tL(S.lastOrderAt):'—')+'</b></div></div>'+
@@ -517,7 +517,7 @@ async function loadUsers(){
       const sw=(k,on,label)=>'<button class="tg'+(on?' on':'')+'" data-p="'+a.id+'" data-k="'+k+'"'+(a.owner?' disabled':'')+'>'+label+'</button>';
       return '<div class="urow"><div class="uhead"><div class="gr"><div class="t1">'+esc(a.name)+' '+(a.owner?'<span class="bdg gold">المالك</span>':'')+' <span style="color:var(--muted);font-weight:400;font-size:11.5px" dir="ltr">@'+esc(a.username)+'</span></div>'+
         '<div class="t2">'+(a.active?'نشط':'موقوف')+(a.last_login_at?' • آخر دخول '+tL(a.last_login_at):' • ما دخلش لسه')+'</div></div>'+
-        (a.owner?'':'<button class="btn sm gh" data-tg="'+a.id+'" data-a="'+(a.active?1:0)+'">'+(a.active?'إيقاف':'تشغيل')+'</button>')+'</div>'+
+        '<div style="display:flex;gap:5px">'+(a.owner?'':'<button class="btn sm gh" data-tg="'+a.id+'" data-a="'+(a.active?1:0)+'">'+(a.active?'إيقاف':'تشغيل')+'</button><button class="btn sm gh" data-pw="'+a.id+'">باسورد</button>')+'</div></div>'+
         '<div class="perms">'+sw('orders',a.orders,'الأوردرات')+sw('profit',a.profit,'الأرباح')+sw('reports',a.reports,'التقارير')+'</div></div>';
     }).join('');
     box.querySelectorAll('[data-tg]').forEach(b=>b.onclick=async()=>{
@@ -526,6 +526,9 @@ async function loadUsers(){
         if(!r2.ok)throw new Error(r2.error==='owner_locked'?'حساب المالك مش بيتقفل':(r2.error==='last_account'?'مش ممكن تقفل آخر حساب':'مش عارف أعدّل'));
         toast(b.dataset.a!=='1'?'اتقفل — مش هيقدر يدخل':'اتفتح من تاني');loadUsers();
       }catch(e){toast(e.message);b.disabled=false}
+    });
+    box.querySelectorAll('[data-pw]').forEach(b=>b.onclick=()=>{
+      const a=UACC.filter(x=>x.id===Number(b.dataset.pw))[0]; if(a)pwSheet(a);
     });
     box.querySelectorAll('[data-k]').forEach(b=>b.onclick=async()=>{
       const id=Number(b.dataset.p),k=b.dataset.k,a=UACC.filter(x=>x.id===id)[0];
@@ -538,6 +541,16 @@ async function loadUsers(){
       }catch(e){toast(e.message);b.disabled=false}
     });
   }catch(e){box.innerHTML='<div class="err">'+esc(e.message)+'</div>'}
+}
+function pwSheet(a){
+  const s=showSheet('باسورد جديد — '+a.name,'<div id="pwe"></div><div class="fld"><label>الباسورد الجديد (8 حروف على الأقل)</label><input id="npw" type="password" dir="ltr"></div><button class="btn" id="npb">حفظ</button><div class="fn" style="padding:8px 0 0">هيقفل أي جلسة مفتوحة للحساب ده</div>');
+  document.getElementById('npb').onclick=async()=>{
+    const b=document.getElementById('npb'),er=document.getElementById('pwe');er.innerHTML='';b.disabled=true;
+    try{const r=await call('fb_user_password_reset',{p_id:a.id,p_new:document.getElementById('npw').value});
+      if(!r.ok)throw new Error(r.error==='password_short'?'8 حروف على الأقل':(r.error==='owner_locked'?'حساب المالك مش بيتعدل':'مش عارف أحفظ'));
+      s.remove();toast('اتحفظ الباسورد');
+    }catch(e){er.innerHTML='<div class="err">'+esc(e.message)+'</div>';b.disabled=false}
+  };
 }
 /* ---------------- live + pwa ---------------- */
 let liveT=null,dp=null;
