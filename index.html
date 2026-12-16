@@ -161,6 +161,7 @@ function dS(iso){if(!iso)return '';const p=String(iso).slice(0,10).split('-').ma
 function tL(ts){if(!ts)return '';try{return new Intl.DateTimeFormat('ar-EG-u-nu-latn',{hour:'2-digit',minute:'2-digit',timeZone:TZ}).format(new Date(ts))}catch(e){return ''}}
 const ST={new:'جديد',preparing:'بيتجهز',ready:'جاهز',delivered:'اتسلّم',done:'اتسلّم',completed:'اتسلّم',cancelled:'ملغي',canceled:'ملغي',rejected:'مرفوض',out_for_delivery:'في الطريق',onway:'في الطريق',on_way:'في الطريق',pending:'مستني'};
 const stL=s=>ST[s]||s||'—';
+const STQ={delivered:'done',cancelled:'canceled'};
 const stC=s=>/cancel|reject|ملغي|مرفوض/.test(String(s))?'red':/deliver|done|complete|اتسلّم/.test(String(s))?'grey':'gold';
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(m){const e=document.createElement('div');e.className='toast';e.textContent=m;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)}
@@ -264,7 +265,7 @@ function renderOrders(reset){
   const o=S.orders,v=document.getElementById('view');
   v.innerHTML='<div class="screen" style="padding:0"><div class="pills">'+
     RANGES.map(r=>'<button class="pill'+(range===r.id?' on':'')+'" data-r="'+r.id+'">'+r.l+'</button>').join('')+
-    ['new','preparing','delivered','cancelled'].map(s=>'<button class="pill'+(stFilter===s?' on':'')+'" data-s="'+s+'">'+stL(s)+'</button>').join('')+'</div>'+
+    ['new','preparing','onway','delivered','cancelled'].map(s=>'<button class="pill'+(stFilter===s?' on':'')+'" data-s="'+s+'">'+stL(s)+'</button>').join('')+'</div>'+
     '<div class="srch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'+
     '<input id="oq" placeholder="اسم العميل أو رقم الأوردر أو الصنف"></div><div id="ol"><div class="empty">جارٍ التحميل…</div></div></div>';
   v.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{range=b.dataset.r;renderOrders(true)});
@@ -275,7 +276,7 @@ function renderOrders(reset){
 }
 async function loadOrders(fresh){
   const o=S.orders;if(o.loading)return;o.loading=true;
-  try{const r=await call('fb_orders_page',{p_from:o.from||null,p_to:o.to||null,p_q:o.q||null,p_status:stFilter||null,p_limit:25,p_offset:fresh?0:o.offset});
+  try{const r=await call('fb_orders_page',{p_from:o.from||null,p_to:o.to||null,p_q:o.q||null,p_status:(STQ[stFilter]||stFilter)||null,p_limit:25,p_offset:fresh?0:o.offset});
     o.rows=fresh?r.rows:o.rows.concat(r.rows);o.total=r.total;o.offset=o.rows.length;o.done=o.rows.length>=r.total||r.rows.length<25;o.sum=r.sum;
     S.online=true;S.lastOk=Date.now();head();paintOrders();
   }catch(e){S.online=false;head();document.getElementById('ol').innerHTML='<div class="err" style="margin:13px">مفيش اتصال — '+esc(e.message)+'</div>'}
@@ -433,7 +434,7 @@ async function tick(){
   try{
     if(S.view==='orders'){
       const o=S.orders;
-      const r=await call('fb_orders_page',{p_from:o.from||null,p_to:o.to||null,p_q:o.q||null,p_status:stFilter||null,p_limit:Math.max(25,o.rows.length||25),p_offset:0});
+      const r=await call('fb_orders_page',{p_from:o.from||null,p_to:o.to||null,p_q:o.q||null,p_status:(STQ[stFilter]||stFilter)||null,p_limit:Math.max(25,o.rows.length||25),p_offset:0});
       const newest=r.rows.length?r.rows[0].id:null;
       const had=o.rows.length?o.rows[0].id:null;
       if(newest!==had||r.total!==o.total){
