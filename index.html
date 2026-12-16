@@ -222,22 +222,24 @@ async function renderHome(){
   head();
   const h=S.home,t=h.today,y=h.yesterday,m=h.month;
   const avg=t.count?t.sales/t.count:0;
-  const df=y.sales?((t.sales-y.sales)/y.sales)*100:null;
-  const mx=Math.max.apply(null,h.chart.map(c=>Number(c.v)).concat([1]));
+  const ys=Number(y.same_time_sales||0);
+  const df=ys?((t.sales-ys)/ys)*100:null;
+  const days=[];for(let i=13;i>=0;i--){const dd=addD(h.today_date,-i);const hit=(h.chart||[]).find(c=>String(c.d).slice(0,10)===dd);days.push({d:dd,v:hit?Number(hit.v):0})}
+  const mx=Math.max.apply(null,days.map(x=>x.v).concat([1]));
   v.innerHTML='<div class="screen">'+
    '<div class="card hero"><div class="lbl">مبيعات النهاردة</div>'+
      '<div class="big num">'+f2(t.sales)+'<small>ج.م</small></div>'+
-     (df===null?'<div class="dl">مفيش مبيعات إمبارح للمقارنة</div>':'<div class="dl '+(df>=0?'up':'down')+'">'+(df>=0?'▲':'▼')+' '+f2(Math.abs(df))+'% عن إمبارح ('+f2(y.sales)+')</div>')+
+     (df===null?'<div class="dl">مفيش مبيعات إمبارح في نفس الوقت</div>':'<div class="dl '+(df>=0?'up':'down')+'">'+(df>=0?'▲':'▼')+' '+f2(Math.abs(df))+'% عن إمبارح لحد نفس الوقت ('+f2(ys)+')</div>')+
      '<div class="g"><div><span>أوردرات</span><b class="num">'+itg(t.count)+'</b></div>'+
      '<div><span>متوسط الأوردر</span><b class="num">'+f2(avg)+'</b></div>'+
      '<div><span>توصيل</span><b class="num">'+f2(t.delivery)+'</b></div></div></div>'+
-   '<div class="card"><div class="ch"><h2>آخر ١٤ يوم</h2><span class="bdg gold">'+f2(m.sales)+' ج.م الشهر</span></div>'+
-     '<div class="bars">'+h.chart.map(c=>'<div class="b'+(c.d===h.today_date?' hi':'')+'" style="height:'+Math.max(4,Math.round(Number(c.v)/mx*60))+'px" title="'+dS(c.d)+': '+f2(c.v)+'"></div>').join('')+'</div>'+
-     '<div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-top:3px"><span>'+dS(h.chart.length?h.chart[0].d:'')+'</span><span>النهاردة</span></div></div>'+
+   '<div class="card"><div class="ch"><h2>مبيعات آخر ١٤ يوم</h2><span class="bdg gold">النهاردة '+f2(t.sales)+'</span></div>'+
+     '<div class="bars">'+days.map(x=>'<div class="b'+(x.d===h.today_date?' hi':'')+'" style="height:'+(x.v?Math.max(6,Math.round(x.v/mx*56)):2)+'px" title="'+dS(x.d)+': '+f2(x.v)+'"></div>').join('')+'</div>'+
+     '<div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:3px"><span>'+dS(days[0].d)+'</span><span>'+dS(days[6].d)+'</span><span>النهاردة</span></div>'+'<div class="kv" style="margin-top:8px"><span class="k">مبيعات الشهر لحد النهاردة</span><b class="num">'+f2(m.sales)+' ج.م</b></div></div>'+
    '<div class="card"><div class="ch"><h2>حالة أوردرات النهاردة</h2></div>'+
      (h.statuses.length?h.statuses.map(s=>'<div class="kv"><span class="k">'+esc(stL(s.status))+'</span><b class="num">'+itg(s.n)+'</b></div>').join(''):'<div class="empty">مفيش أوردرات النهاردة</div>')+'</div>'+
    '<div class="card tight"><div class="ch" style="padding:13px 13px 0"><h2>الأكثر طلبًا الشهر ده</h2><button class="btn sm gh" onclick="go(\'reports\')">التقارير</button></div>'+
-     (h.top_items.length?h.top_items.map((x,i)=>'<div class="row"><span class="bdg grey">'+(i+1)+'</span><div class="gr"><div class="t1">'+esc(x.name)+'</div><div class="t2">'+f2(x.qty)+' وحدة</div></div><div class="amt num">'+f2(x.total)+'</div></div>').join(''):'<div class="empty">مفيش بيانات</div>')+'</div>'+
+     (h.top_items.length?h.top_items.map((x,i)=>'<div class="row"><span class="bdg grey">'+(i+1)+'</span><div class="gr"><div class="t1">'+esc(x.name)+'</div><div class="t2">'+f2(x.qty)+' وحدة مباعة</div></div><div class="amt num">'+f2(x.total)+'<small>إيراد</small></div></div>').join(''):'<div class="empty">مفيش بيانات</div>')+'</div>'+
    '<div class="card"><div class="kv"><span class="k">مبيعات الشهر</span><b class="num">'+mny(m.sales)+'</b></div>'+
      '<div class="kv"><span class="k">أوردرات الشهر</span><b class="num">'+itg(m.count)+'</b></div>'+
      '<div class="kv"><span class="k">آخر أوردر وصل</span><b>'+(S.lastOrderAt?tL(S.lastOrderAt):'—')+'</b></div></div>'+
@@ -277,7 +279,7 @@ function paintOrders(){
   const rows=o.rows.map(x=>{
     const items=(x.items||[]).slice(0,3).map(i=>i.name).join(' + ');
     return '<div class="row" onclick="openOrder(\''+x.id+'\')"><div class="gr">'+
-      '<div class="t1">'+(esc(x.customer)||'بدون اسم')+' <span style="color:var(--muted);font-weight:400;font-size:11.5px">#'+itg(x.no)+'</span></div>'+
+      '<div class="t1">'+(esc(x.customer)||'عميل')+' <span style="color:var(--muted);font-weight:400;font-size:11.5px">#'+itg(x.no)+'</span></div>'+
       '<div class="t2">'+esc(items)+(items?' • ':'')+tL(x.at)+'</div>'+
       '<div style="margin-top:3px"><span class="bdg '+stC(x.status)+'">'+esc(stL(x.status))+'</span></div></div>'+
       '<div class="amt num">'+f2(x.total)+'<small>'+tL(x.at)+'</small></div></div>'}).join('');
@@ -325,7 +327,7 @@ async function renderDay(date){
     '<div class="card"><div class="ch"><h2>حالات الأوردرات</h2></div>'+
       (r.statuses.length?r.statuses.map(s=>'<div class="kv"><span class="k">'+esc(stL(s.status))+'</span><b class="num">'+itg(s.n)+'</b></div>').join(''):'<div class="empty">مفيش أوردرات</div>')+'</div>'+
     '<div class="card"><div class="ch"><h2>الأصناف</h2></div>'+
-      (r.items.length?r.items.map(i=>'<div style="margin-bottom:7px"><div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:2px"><span>'+esc(i.name)+' <span style="color:var(--muted);font-size:11px">'+f2(i.qty)+'</span></span><b class="num">'+f2(i.total)+'</b></div>'+
+      (r.items.length?r.items.map(i=>'<div style="margin-bottom:7px"><div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:2px"><span>'+esc(i.name)+' </span><b class="num">'+f2(i.qty)+' وحدة · '+f2(i.total)+'</b></div>'+
         '<div class="bar"><i style="width:'+Math.round(Number(i.qty)/mx*100)+'%"></i></div></div>').join(''):'<div class="empty">مفيش أصناف</div>')+'</div>'+
     '<div class="card"><div class="ch"><h2>أوقات الأوردرات</h2></div><div class="bars">'+
       r.hours.map(h=>'<div class="b" style="height:'+Math.max(3,Math.round(Number(h.n)/mh*56))+'px" title="'+h.h+': '+h.n+'"></div>').join('')+'</div></div>';
@@ -352,10 +354,10 @@ async function renderMonth(ref){
       r.days.map(d=>'<div class="b'+(d.d===t?' hi':'')+'" style="height:'+Math.max(3,Math.round(Number(d.v)/mx*58))+'px" title="'+dS(d.d)+': '+f2(d.v)+'"></div>').join('')+'</div>'+
       '<div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-top:3px"><span>'+dS(r.from)+'</span><span>'+dS(r.to)+'</span></div></div>'+
     '<div class="card"><div class="ch"><h2>الأكثر طلبًا</h2></div>'+
-      (r.items.length?r.items.map(i=>'<div style="margin-bottom:7px"><div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:2px"><span>'+esc(i.name)+' <span style="color:var(--muted);font-size:11px">'+f2(i.qty)+'</span></span><b class="num">'+f2(i.total)+'</b></div>'+
+      (r.items.length?r.items.map(i=>'<div style="margin-bottom:7px"><div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:2px"><span>'+esc(i.name)+' </span><b class="num">'+f2(i.qty)+' وحدة · '+f2(i.total)+'</b></div>'+
         '<div class="bar"><i style="width:'+Math.round(Number(i.qty)/mi*100)+'%"></i></div></div>').join(''):'<div class="empty">مفيش بيانات</div>')+'</div>'+
     (r.customers.length?'<div class="card tight"><div class="ch" style="padding:13px 13px 0"><h2>أكبر العملاء</h2></div>'+
-      r.customers.map(c=>'<div class="row"><div class="gr"><div class="t1">'+esc(c.name)+'</div><div class="t2">'+itg(c.n)+' أوردر</div></div><div class="amt num">'+f2(c.total)+'</div></div>').join('')+'</div>':'');
+      r.customers.map(c=>'<div class="row"><div class="gr"><div class="t1">'+esc(c.name==='بدون اسم'?'عميل':c.name)+'</div><div class="t2">'+itg(c.n)+' أوردر</div></div><div class="amt num">'+f2(c.total)+'</div></div>').join('')+'</div>':'');
   b.querySelectorAll('[data-m]').forEach(x=>x.onclick=()=>renderMonth(x.dataset.m));
 }
 /* ---------------- account ---------------- */
@@ -429,7 +431,7 @@ async function tick(){
       if(newest!==had||r.total!==o.total){
         const grew=r.rows.length>o.rows.length||(newest&&newest!==had);
         o.rows=r.rows;o.total=r.total;o.offset=r.rows.length;o.done=o.rows.length>=r.total;o.sum=r.sum;paintOrders();
-        if(grew&&had)toast('وصل أوردر جديد');
+        if(grew&&had){toast('وصل أوردر جديد');const el=document.getElementById('ol');if(el){el.style.transition='background .25s';el.style.background='#FCF0D8';setTimeout(()=>{el.style.background=''},1500)}}
       }
     }else if(S.view==='home'){
       const h=await call('fb_home');
