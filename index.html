@@ -309,7 +309,7 @@ function paintOrders(){
   const sumNum=list.filter(isSaleRow).reduce((a,x)=>a+Number(x.total||0),0);
   const ctag=ccKnown?itg(cc):'؟';
   const head_=numOnly
-    ? '<div style="display:flex;gap:6px;padding:0 13px 7px;font-size:11.5px;color:var(--muted);flex-wrap:wrap"><span>'+itg(list.length)+' أوردر برقم '+esc(qn)+'</span>'+(list.length?'<span>•</span><span>إجمالي '+f2(sumNum)+' ج.م</span>':'')+'</div>'
+    ? '<div style="display:flex;gap:6px;padding:0 13px 7px;font-size:11.5px;color:var(--muted);flex-wrap:wrap"><span>'+itg(list.length)+' أوردر برقم '+esc(qn)+'</span>'+(sumNum>0?'<span>•</span><span>إجمالي '+f2(sumNum)+' ج.م</span>':(list.length?'<span>•</span><span>مش داخل في المبيعات</span>':''))+'</div>'
     : '<div style="display:flex;gap:6px;padding:0 13px 7px;font-size:11.5px;color:var(--muted);flex-wrap:wrap"><span>'+itg(isCancel?o.total:saleN)+' أوردر</span><span>•</span>'+(isCancel?'<span>مش داخل في المبيعات</span>':'<span>مبيعات '+f2(o.sum||0)+' ج.م</span>')+((cc>0||!ccKnown)&&!isCancel?'<span>•</span><span>منهم '+ctag+' ملغي</span>':'')+'</div>';
   const rows=list.map(x=>{
     const items=(x.items||[]).slice(0,3).map(i=>i.name).join(' + ');
