@@ -102,6 +102,13 @@ input{font-family:inherit;font-size:16px}
 .tabs{display:flex;gap:3px;background:#EDEAE1;border-radius:11px;padding:3px;margin-bottom:11px}
 .tabs button{flex:1;border:0;background:none;padding:7px 3px;border-radius:9px;font-size:12px;color:var(--muted);font-weight:600}
 .tabs button.on{background:#fff;color:var(--green);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.urow{border-top:1px solid var(--line);padding:11px 0}
+.urow:first-child{border-top:0}
+.uhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.perms{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}
+.tg{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:9px;padding:6px 10px;font-size:11.5px;font-weight:600}
+.tg.on{background:var(--green);color:#fff;border-color:var(--green)}
+.tg[disabled]{opacity:.5}
 .lw{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:24px 18px;background:linear-gradient(170deg,var(--green) 0%,var(--green2) 60%,#07211C 100%)}
 .lc{background:#fff;border-radius:18px;padding:20px 16px;box-shadow:0 30px 60px -30px rgba(0,0,0,.6)}
 .lh{text-align:center;margin-bottom:18px}
@@ -133,8 +140,9 @@ input{font-family:inherit;font-size:16px}
     <nav class="nav" id="nav">
       <button data-go="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>الرئيسية</button>
       <button data-go="orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10l1 18H6L7 3z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>الأوردرات</button>
-      <button data-go="reports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>التقارير</button>
+      <button data-go="reports" id="nvRep"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>التقارير</button>
       <button data-go="account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>الحساب</button>
+      <button data-go="users" id="nvUsers" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20c0-3.4 2.9-5 6.5-5s6.5 1.6 6.5 5"/><circle cx="17.5" cy="9" r="2.6"/><path d="M16 15.2c3.2.1 5.5 1.6 5.5 4.8"/></svg>المستخدمين</button>
     </nav>
   </div>
 </div>
@@ -154,8 +162,9 @@ async function rpc(n,a){
   return d;
 }
 const call=(n,x)=>rpc(n,Object.assign({p_token:S.token},x||{}));
-const f2=n=>Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-const mny=n=>f2(n)+' ج.م';
+const moneyOn=()=>!!(S.me&&S.me.perms&&S.me.perms.profit);
+const f2=n=>moneyOn()?Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
+const mny=n=>moneyOn()?f2(n)+' ج.م':'—';
 const itg=n=>Number(n||0).toLocaleString('en-US');
 const qf=n=>{const x=Number(n||0);return Number.isInteger(x)?itg(x):f2(x)};
 const MO=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
@@ -209,14 +218,26 @@ async function renderLogin(){
   document.getElementById('lgP').onkeydown=e=>{if(e.key==='Enter')go()};
 }
 /* ---------------- shell ---------------- */
-function enterApp(){
+async function enterApp(){
   document.getElementById('login').classList.add('hidden');
   document.getElementById('shell').classList.remove('hidden');
   document.querySelectorAll('#nav button').forEach(b=>{b.onclick=()=>go(b.dataset.go)});
-  go('home');startLive();
+  try{const me=await call('fb_me');S.me={name:me.name,username:me.username,perms:me.perms||{orders:true,profit:false,reports:false,owner:false}};S.lastOrderAt=me.last_order_at}
+  catch(e){if(!S.token)return}
+  applyPerms();go('home');startLive();
 }
-function go(v){S.view=v;document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===v));
-  if(v==='home')renderHome();if(v==='orders')renderOrders(true);if(v==='reports')renderReports();if(v==='account')renderAccount();
+function perms(){return (S.me&&S.me.perms)||{orders:true,profit:false,reports:false,owner:false}}
+function applyPerms(){
+  const p=perms(),rep=document.getElementById('nvRep'),usr=document.getElementById('nvUsers');
+  if(rep)rep.style.display=p.reports?'':'none';
+  if(usr)usr.style.display=p.owner?'':'none';
+}
+function go(v){
+  const p=perms();
+  if(v==='reports'&&!p.reports)v='home';
+  if(v==='users'&&!p.owner)v='home';
+  S.view=v;document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===v));
+  if(v==='home')renderHome();if(v==='orders')renderOrders(true);if(v==='reports')renderReports();if(v==='account')renderAccount();if(v==='users')renderUsers();
   window.scrollTo({top:0})}
 function head(){
   const last=S.lastOk?tL(S.lastOk):'';
@@ -242,22 +263,22 @@ async function renderHome(){
   const df=ys?((t.sales-ys)/ys)*100:null;
   let days=[];for(let i=13;i>=0;i--){const dd=addD(h.today_date,-i);const hit=(h.chart||[]).find(c=>String(c.d).slice(0,10)===dd);days.push({d:dd,v:hit?Number(hit.v):0})}
   const mx=Math.max.apply(null,days.map(x=>x.v).concat([1]));
+  const mo=moneyOn();
   v.innerHTML='<div class="screen">'+
-   '<div class="card hero"><div class="lbl">مبيعات النهاردة</div>'+
-     '<div class="big num">'+f2(t.sales)+'<small>ج.م</small></div>'+
-     (df===null?'<div class="dl">مفيش مبيعات إمبارح في نفس الوقت</div>':'<div class="dl '+(df>=0?'up':'down')+'">'+(df>=0?'▲':'▼')+' '+f2(Math.abs(df))+'% عن إمبارح لحد نفس الوقت ('+f2(ys)+')</div>')+
+   '<div class="card hero"><div class="lbl">'+(mo?'مبيعات النهاردة':'أوردرات النهاردة')+'</div>'+
+     '<div class="big num">'+(mo?f2(t.sales)+'<small>ج.م</small>':itg(t.all_count||t.count))+'</div>'+
+     (mo?(df===null?'<div class="dl">مفيش مبيعات إمبارح في نفس الوقت</div>':'<div class="dl '+(df>=0?'up':'down')+'">'+(df>=0?'▲':'▼')+' '+f2(Math.abs(df))+'% عن إمبارح لحد نفس الوقت ('+f2(ys)+')</div>'):'')+
      '<div class="g"><div><span>أوردرات</span><b class="num">'+itg(t.all_count||t.count)+'</b>'+(hCanc?'<i style="font-style:normal;font-size:10px;color:rgba(255,255,255,.6)">منهم '+itg(hCanc)+' ملغي</i>':'')+'</div>'+
-     '<div><span>متوسط الأوردر</span><b class="num">'+f2(avg)+'</b></div>'+
-     '<div><span>توصيل</span><b class="num">'+f2(t.delivery)+'</b></div></div></div>'+
-   '<div class="card"><div class="ch"><h2>مبيعات آخر ١٤ يوم</h2><span class="bdg gold">أعلى يوم '+f2(mx)+'</span></div>'+
+     (mo?'<div><span>متوسط الأوردر</span><b class="num">'+f2(avg)+'</b></div><div><span>توصيل</span><b class="num">'+f2(t.delivery)+'</b></div>':'<div><span>مباع</span><b class="num">'+itg(t.count)+'</b></div><div><span>ملغي</span><b class="num">'+itg(hCanc)+'</b></div>')+'</div></div>'+
+   (mo?'<div class="card"><div class="ch"><h2>مبيعات آخر ١٤ يوم</h2><span class="bdg gold">أعلى يوم '+f2(mx)+'</span></div>'+
      '<div class="bars">'+days.map(x=>'<div class="b'+(x.d===h.today_date?' hi':'')+'" style="height:'+(x.v?Math.max(6,Math.round(x.v/mx*56)):2)+'px" title="'+dS(x.d)+': '+f2(x.v)+'">'+(Number(x.v)===Number(mx)?'<i class="bv">'+itg(x.v)+'</i>':'')+'</div>').join('')+'</div>'+
      (days.length<=7?'<div class="bl">'+days.map(x=>'<span>'+itg(x.v)+'</span>').join('')+'</div>':'')+
-     '<div class="bd">'+days.map(x=>'<span'+(x.d===h.today_date?' class="td"':'')+'>'+dS(x.d)+'</span>').join('')+'</div>'+'<div class="kv" style="margin-top:8px"><span class="k">مبيعات الشهر لحد النهاردة</span><b class="num">'+f2(m.sales)+' ج.م</b></div></div>'+
+     '<div class="bd">'+days.map(x=>'<span'+(x.d===h.today_date?' class="td"':'')+'>'+dS(x.d)+'</span>').join('')+'</div>'+'<div class="kv" style="margin-top:8px"><span class="k">مبيعات الشهر لحد النهاردة</span><b class="num">'+f2(m.sales)+' ج.م</b></div></div>':'')+
    '<div class="card"><div class="ch"><h2>حالة أوردرات النهاردة</h2></div>'+
      (h.statuses.length?h.statuses.map(s=>'<div class="kv"><span class="k">'+esc(stL(s.status))+'</span><b class="num">'+itg(s.n)+'</b></div>').join(''):'<div class="empty">مفيش أوردرات النهاردة</div>')+'</div>'+
-   '<div class="card tight"><div class="ch" style="padding:13px 13px 0"><h2>الأكثر طلبًا الشهر ده</h2><button class="btn sm gh" onclick="go(\'reports\')">التقارير</button></div>'+
-     (h.top_items.length?h.top_items.map((x,i)=>'<div class="row"><span class="bdg grey">'+(i+1)+'</span><div class="gr"><div class="t1">'+esc(x.name)+'</div><div class="t2">'+qf(x.qty)+' وحدة مباعة</div></div><div class="amt num">'+f2(x.total)+'<small>إيراد</small></div></div>').join(''):'<div class="empty">مفيش بيانات</div>')+'</div>'+
-   '<div class="card"><div class="kv"><span class="k">مبيعات الشهر</span><b class="num">'+mny(m.sales)+'</b></div>'+
+   '<div class="card tight"><div class="ch" style="padding:13px 13px 0"><h2>الأكثر طلبًا الشهر ده</h2>'+(perms().reports?'<button class="btn sm gh" onclick="go(\'reports\')">التقارير</button>':'')+'</div>'+
+     (h.top_items.length?h.top_items.map((x,i)=>'<div class="row"><span class="bdg grey">'+(i+1)+'</span><div class="gr"><div class="t1">'+esc(x.name)+'</div><div class="t2">'+qf(x.qty)+' وحدة مباعة</div>'+(mo?'<div class="amt num">'+f2(x.total)+'<small>إيراد</small></div>':'')+'</div>').join(''):'<div class="empty">مفيش بيانات</div>')+'</div>'+
+   '<div class="card">'+(mo?'<div class="kv"><span class="k">مبيعات الشهر</span><b class="num">'+mny(m.sales)+'</b></div>':'')+
      '<div class="kv"><span class="k">أوردرات الشهر'+(mCancel?' (منهم '+itg(mCancel)+' ملغي)':'')+'</span><b class="num">'+itg(Number(m.count)+mCancel)+'</b></div>'+
      '<div class="kv"><span class="k">آخر أوردر وصل</span><b>'+(S.lastOrderAt?tL(S.lastOrderAt):'—')+'</b></div></div>'+
    '<div class="card" style="display:flex;gap:7px"><button class="btn gh sm" style="flex:1" id="ib">ثبّت التطبيق</button><button class="btn gh sm" style="flex:1" id="sb">احفظ اللينك</button></div>'+
@@ -309,15 +330,18 @@ function paintOrders(){
   const sumNum=list.filter(isSaleRow).reduce((a,x)=>a+Number(x.total||0),0);
   const ctag=ccKnown?itg(cc):'؟';
   const head_=numOnly
-    ? '<div style="display:flex;gap:6px;padding:0 13px 7px;font-size:11.5px;color:var(--muted);flex-wrap:wrap"><span>'+itg(list.length)+' أوردر برقم '+esc(qn)+'</span>'+(sumNum>0?'<span>•</span><span>إجمالي '+f2(sumNum)+' ج.م</span>':(list.length?'<span>•</span><span>مش داخل في المبيعات</span>':''))+'</div>'
-    : '<div style="display:flex;gap:6px;padding:0 13px 7px;font-size:11.5px;color:var(--muted);flex-wrap:wrap"><span>'+itg(isCancel?o.total:saleN)+' أوردر</span><span>•</span>'+(isCancel?'<span>مش داخل في المبيعات</span>':'<span>مبيعات '+f2(o.sum||0)+' ج.م</span>')+((cc>0||!ccKnown)&&!isCancel?'<span>•</span><span>منهم '+ctag+' ملغي</span>':'')+'</div>';
+    ? '<div style="display:flex;gap:6px;padding:0 13px 7px;font-size:11.5px;color:var(--muted);flex-wrap:wrap"><span>'+itg(list.length)+' أوردر برقم '+esc(qn)+'</span>'+(sumNum>0&&moneyOn()?'<span>•</span><span>إجمالي '+f2(sumNum)+' ج.م</span>':(list.length?'<span>•</span><span>مش داخل في المبيعات</span>':''))+'</div>'
+    : (function(){const ps=['<span>'+itg(isCancel?o.total:saleN)+' أوردر</span>'];
+        if(isCancel)ps.push('<span>مش داخل في المبيعات</span>');else if(moneyOn())ps.push('<span>مبيعات '+f2(o.sum||0)+' ج.م</span>');
+        if((cc>0||!ccKnown)&&!isCancel)ps.push('<span>منهم '+ctag+' ملغي</span>');
+        return '<div style="display:flex;gap:6px;padding:0 13px 7px;font-size:11.5px;color:var(--muted);flex-wrap:wrap">'+ps.join('<span>•</span>')+'</div>'})();
   const rows=list.map(x=>{
     const items=(x.items||[]).slice(0,3).map(i=>i.name).join(' + ');
     return '<div class="row" onclick="openOrder(\''+x.id+'\')"><div class="gr">'+
       '<div class="t1">'+(esc(x.customer)||'عميل')+' <span style="color:var(--muted);font-weight:400;font-size:11.5px">#'+itg(x.no)+'</span></div>'+
       '<div class="t2">'+esc(items)+(items?' • ':'')+(range!=='today'?dS(x.date)+' • ':'')+tL(x.at)+'</div>'+
       '<div style="margin-top:3px"><span class="bdg '+stC(x.status)+'">'+esc(stL(x.status))+'</span></div></div>'+
-      '<div class="amt num">'+f2(x.total)+'<small>'+tL(x.at)+'</small></div></div>'}).join('');
+      '<div class="amt num">'+(moneyOn()?f2(x.total)+'<small>'+tL(x.at)+'</small>':'<small>'+tL(x.at)+'</small>')+'</div></div>'}).join('');
   const empty=numOnly?('مفيش أوردر برقم '+esc(qn)+(o.done?'':' في آخر '+itg(o.rows.length)+' أوردر')):'مفيش أوردرات في الفترة دي';
   const hint=numOnly?'<div class="fn" style="padding:0 13px 8px;color:var(--muted)">بتدور على رقم أوردر؟ اكتب الرقم لوحده</div>':'';
   document.getElementById('ol').innerHTML=hint+head_+'<div class="card tight">'+(rows||'<div class="empty">'+empty+'</div>')+'</div>'+
@@ -330,14 +354,14 @@ async function openOrder(id){
     s.querySelector('.sh-in').innerHTML='<div class="sh-h"><h3>أوردر #'+itg(o.no)+'</h3><button onclick="this.closest(\'.sh\').remove()">×</button></div>'+
       '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px"><span class="bdg '+stC(o.status)+'">'+esc(stL(o.status))+'</span><span class="bdg grey">'+dL(o.at)+' '+tL(o.at)+'</span></div>'+
       '<div class="card tight" style="margin-bottom:10px">'+r.items.map(i=>'<div class="row"><div class="gr"><div class="t1">'+esc(i.name)+(i.size?' <span style="color:var(--muted);font-size:11.5px">'+esc(i.size)+'</span>':'')+'</div>'+
-        '<div class="t2">'+qf(i.qty)+' × '+f2(i.price)+(i.note?' • '+esc(i.note):'')+'</div></div><div class="amt num">'+f2(i.qty*i.price)+'</div></div>').join('')+'</div>'+
+        '<div class="t2">'+qf(i.qty)+(moneyOn()?' × '+f2(i.price):'')+(i.note?' • '+esc(i.note):'')+'</div></div>'+(moneyOn()?'<div class="amt num">'+f2(i.qty*i.price)+'</div>':'')+'</div>').join('')+'</div>'+
       '<div class="card" style="margin-bottom:10px"><div class="kv"><span class="k">العميل</span><b>'+(esc(o.customer)||'—')+'</b></div>'+
       (o.phone?'<div class="kv"><span class="k">تليفون</span><b dir="ltr">'+esc(o.phone)+'</b></div>':'')+
       (o.address?'<div class="kv"><span class="k">العنوان</span><b style="font-size:12.5px">'+esc(o.address)+'</b></div>':'')+
       (o.note?'<div class="kv"><span class="k">ملاحظات</span><b style="font-size:12.5px">'+esc(o.note)+'</b></div>':'')+
-      '<div class="kv"><span class="k">الأصناف</span><b class="num">'+f2(o.subtotal)+'</b></div>'+
+      (moneyOn()?'<div class="kv"><span class="k">الأصناف</span><b class="num">'+f2(o.subtotal)+'</b></div>'+
       '<div class="kv"><span class="k">توصيل</span><b class="num">'+f2(o.delivery)+'</b></div>'+
-      '<div class="kv tot"><span class="k">الإجمالي</span><b class="num">'+mny(o.total)+'</b></div></div>';
+      '<div class="kv tot"><span class="k">الإجمالي</span><b class="num">'+mny(o.total)+'</b></div>':'')+'</div>';
   }catch(e){s.querySelector('.sh-in').innerHTML='<div class="sh-h"><h3>خطأ</h3><button onclick="this.closest(\'.sh\').remove()">×</button></div><div class="err">'+esc(e.message)+'</div>'}
 }
 
@@ -416,7 +440,12 @@ async function renderAccount(){
   v.innerHTML='<div class="screen">'+
     '<div class="card" style="display:flex;align-items:center;gap:11px"><div style="width:50px;height:50px;border-radius:15px;background:var(--greenL);display:grid;place-items:center;color:var(--green);font-size:19px;font-weight:700">'+esc((me.name||'؟').slice(0,1))+'</div>'+
       '<div><div style="font-size:15.5px;font-weight:700">'+esc(me.name||'')+'</div><div style="font-size:11.5px;color:var(--muted)">حساب المتابعة</div></div></div>'+
-    '<div class="card"><div class="ch"><h2>حسابات المتابعة</h2><button class="btn sm gh" id="addA">+ حساب</button></div><div id="accs"><div class="empty">جارٍ التحميل…</div></div></div>'+
+    (perms().owner?'<div class="card"><div class="ch"><h2>حسابات المتابعة</h2><button class="btn sm gh" onclick="go(\'users\')">إدارة الصلاحيات</button></div><div id="accs"><div class="empty">جارٍ التحميل…</div></div></div>':
+     '<div class="card"><div class="ch"><h2>صلاحياتك</h2></div>'+
+       '<div class="kv"><span class="k">الأوردرات</span><b>'+(perms().orders?'مفتوحة':'مقفولة')+'</b></div>'+
+       '<div class="kv"><span class="k">الأرباح</span><b>'+(perms().profit?'مفتوحة':'مقفولة')+'</b></div>'+
+       '<div class="kv"><span class="k">التقارير</span><b>'+(perms().reports?'مفتوحة':'مقفولة')+'</b></div>'+
+       '<div class="fn" style="padding:8px 0 0">التحكم من حساب المالك</div></div>')+
     '<div class="card"><div class="ch"><h2>تغيير كلمة السر</h2></div><div id="pwM"></div>'+
       '<div class="fld"><label>كلمة السر الحالية</label><input id="p1" type="password" dir="ltr"></div>'+
       '<div class="fld"><label>كلمة السر الجديدة (8 حروف على الأقل)</label><input id="p2" type="password" dir="ltr"></div>'+
@@ -425,7 +454,6 @@ async function renderAccount(){
     '<button class="btn rd" id="outB" style="margin-bottom:14px">تسجيل الخروج</button>'+
     '<div class="fn">FastBreak — متابعة للقراءة فقط</div></div>';
   document.getElementById('outB').onclick=()=>{call('fb_logout').catch(()=>{});logout()};
-  document.getElementById('addA').onclick=addSheet;
   document.getElementById('pwB').onclick=async()=>{
     const b=document.getElementById('pwB'),m=document.getElementById('pwM');m.innerHTML='';
     const n1=document.getElementById('p2').value,n2=document.getElementById('p3').value;
@@ -438,7 +466,7 @@ async function renderAccount(){
     }catch(e){m.innerHTML='<div class="err">'+esc(e.message)+'</div>'}
     b.disabled=false;
   };
-  loadAccs();
+  if(perms().owner)loadAccs();
 }
 async function loadAccs(){
   const box=document.getElementById('accs');
@@ -462,9 +490,54 @@ function addSheet(){
     const b=document.getElementById('ab'),er=document.getElementById('ae');er.innerHTML='';b.disabled=true;
     try{const r=await call('fb_account_add',{p_username:document.getElementById('au').value.trim().toLowerCase(),p_password:document.getElementById('ap').value,p_name:document.getElementById('an').value.trim()});
       if(!r.ok)throw new Error(({username_invalid:'اسم المستخدم لازم 3 حروف إنجليزي/أرقام',username_taken:'الاسم محجوز',password_short:'كلمة السر 8 حروف على الأقل'})[r.error]||'مش عارف أضيف');
-      s.remove();toast('تمت الإضافة');loadAccs();
+      s.remove();toast('تمت الإضافة');if(document.getElementById('usrs'))loadUsers();else if(document.getElementById('accs'))loadAccs();
     }catch(e){er.innerHTML='<div class="err">'+esc(e.message)+'</div>';b.disabled=false}
   };
+}
+/* ---------------- users (owner only) ---------------- */
+let UACC=[];
+async function renderUsers(){
+  const v=document.getElementById('view');
+  v.innerHTML='<div class="screen">'+
+    '<div class="card"><div class="ch"><h2>المستخدمين</h2><button class="btn sm gh" id="addU">+ مستخدم</button></div><div id="usrs"><div class="empty">جارٍ التحميل…</div></div></div>'+
+    '<div class="card"><div class="ch"><h2>كل مفتاح بيعمل إيه</h2></div>'+
+      '<div class="kv"><span class="k">الأوردرات</span><b>قايمة الأوردرات وتفاصيلها</b></div>'+
+      '<div class="kv"><span class="k">الأرباح</span><b>المبالغ والإيراد</b></div>'+
+      '<div class="kv"><span class="k">التقارير</span><b>تقارير اليوم والشهر</b></div>'+
+      '<div class="fn" style="padding:8px 0 0">المنع من السيرفر — لو المفتاح مقفول، الأرقام مش بتوصل للتليفون أصلاً</div></div></div>';
+  document.getElementById('addU').onclick=addSheet;
+  loadUsers();
+}
+async function loadUsers(){
+  const box=document.getElementById('usrs');
+  try{
+    const r=await call('fb_accounts_list');
+    UACC=r.accounts||[];
+    box.innerHTML=UACC.map(a=>{
+      const sw=(k,on,label)=>'<button class="tg'+(on?' on':'')+'" data-p="'+a.id+'" data-k="'+k+'"'+(a.owner?' disabled':'')+'>'+label+'</button>';
+      return '<div class="urow"><div class="uhead"><div class="gr"><div class="t1">'+esc(a.name)+' '+(a.owner?'<span class="bdg gold">المالك</span>':'')+' <span style="color:var(--muted);font-weight:400;font-size:11.5px" dir="ltr">@'+esc(a.username)+'</span></div>'+
+        '<div class="t2">'+(a.active?'نشط':'موقوف')+(a.last_login_at?' • آخر دخول '+tL(a.last_login_at):' • ما دخلش لسه')+'</div></div>'+
+        (a.owner?'':'<button class="btn sm gh" data-tg="'+a.id+'" data-a="'+(a.active?1:0)+'">'+(a.active?'إيقاف':'تشغيل')+'</button>')+'</div>'+
+        '<div class="perms">'+sw('orders',a.orders,'الأوردرات')+sw('profit',a.profit,'الأرباح')+sw('reports',a.reports,'التقارير')+'</div></div>';
+    }).join('');
+    box.querySelectorAll('[data-tg]').forEach(b=>b.onclick=async()=>{
+      b.disabled=true;
+      try{const r2=await call('fb_account_update',{p_id:Number(b.dataset.tg),p_active:b.dataset.a!=='1'});
+        if(!r2.ok)throw new Error(r2.error==='owner_locked'?'حساب المالك مش بيتقفل':(r2.error==='last_account'?'مش ممكن تقفل آخر حساب':'مش عارف أعدّل'));
+        toast(b.dataset.a!=='1'?'اتقفل — مش هيقدر يدخل':'اتفتح من تاني');loadUsers();
+      }catch(e){toast(e.message);b.disabled=false}
+    });
+    box.querySelectorAll('[data-k]').forEach(b=>b.onclick=async()=>{
+      const id=Number(b.dataset.p),k=b.dataset.k,a=UACC.filter(x=>x.id===id)[0];
+      if(!a)return;
+      const nv={orders:!!a.orders,profit:!!a.profit,reports:!!a.reports};nv[k]=!nv[k];
+      b.disabled=true;
+      try{const r2=await call('fb_user_perms_set',{p_id:id,p_orders:nv.orders,p_profit:nv.profit,p_reports:nv.reports});
+        if(!r2.ok)throw new Error(r2.error==='owner_locked'?'حساب المالك مش بيتعدل':'مش عارف أعدّل');
+        toast('تم');loadUsers();
+      }catch(e){toast(e.message);b.disabled=false}
+    });
+  }catch(e){box.innerHTML='<div class="err">'+esc(e.message)+'</div>'}
 }
 /* ---------------- live + pwa ---------------- */
 let liveT=null,dp=null;
@@ -517,8 +590,7 @@ if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.s
 /* ---------------- boot ---------------- */
 (async function(){
   if(!S.token){renderLogin();return}
-  try{const me=await call('fb_me');S.me={name:me.name,username:me.username};S.lastOrderAt=me.last_order_at;enterApp()}
-  catch(e){logout(true)}
+  try{await enterApp()}catch(e){logout(true)}
 })();
 
 </script>
