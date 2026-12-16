@@ -229,6 +229,7 @@ async function renderHome(){
   head();
   const h=S.home,t=h.today,y=h.yesterday,m=h.month;
   const avg=t.count?t.sales/t.count:0;
+  const hCanc=(h.statuses||[]).filter(s=>['canceled','cancelled','rejected'].indexOf(s.status)>=0).reduce((a,s)=>a+Number(s.n),0);
   const ys=Number(y.same_time_sales||0);
   const df=ys?((t.sales-ys)/ys)*100:null;
   let days=[];for(let i=13;i>=0;i--){const dd=addD(h.today_date,-i);const hit=(h.chart||[]).find(c=>String(c.d).slice(0,10)===dd);days.push({d:dd,v:hit?Number(hit.v):0})}
@@ -238,7 +239,7 @@ async function renderHome(){
    '<div class="card hero"><div class="lbl">مبيعات النهاردة</div>'+
      '<div class="big num">'+f2(t.sales)+'<small>ج.م</small></div>'+
      (df===null?'<div class="dl">مفيش مبيعات إمبارح في نفس الوقت</div>':'<div class="dl '+(df>=0?'up':'down')+'">'+(df>=0?'▲':'▼')+' '+f2(Math.abs(df))+'% عن إمبارح لحد نفس الوقت ('+f2(ys)+')</div>')+
-     '<div class="g"><div><span>أوردرات</span><b class="num">'+itg(t.count)+'</b></div>'+
+     '<div class="g"><div><span>أوردرات</span><b class="num">'+itg(t.all_count||t.count)+'</b>'+(hCanc?'<i style="font-style:normal;font-size:10px;color:rgba(255,255,255,.6)">منهم '+itg(hCanc)+' ملغي</i>':'')+'</div>'+
      '<div><span>متوسط الأوردر</span><b class="num">'+f2(avg)+'</b></div>'+
      '<div><span>توصيل</span><b class="num">'+f2(t.delivery)+'</b></div></div></div>'+
    '<div class="card"><div class="ch"><h2>مبيعات آخر '+days.length+' يوم</h2><span class="bdg gold">أعلى يوم '+f2(mx)+'</span></div>'+
@@ -327,6 +328,7 @@ async function renderDay(date){
   b.innerHTML='<div class="card"><div class="skel"></div></div>';
   let r;try{r=await call('fb_report_day',{p_date:t});S.online=true;S.lastOk=Date.now();head()}catch(e){b.innerHTML='<div class="err">'+esc(e.message)+'</div>';return}
   const avg=r.count?r.sales/r.count:0;
+  const canc=(r.statuses||[]).filter(s=>['canceled','cancelled','rejected'].indexOf(s.status)>=0).reduce((a,s)=>a+Number(s.n),0);
   const mx=Math.max.apply(null,r.items.map(i=>Number(i.qty)).concat([1]));
   const mh=Math.max.apply(null,r.hours.map(h=>Number(h.n)).concat([1]));
   const dateBar='<div class="card" style="display:flex;align-items:center;justify-content:space-between;padding:9px 11px">'+
@@ -335,7 +337,7 @@ async function renderDay(date){
   if(!r.all_count){b.innerHTML=dateBar+'<div class="card"><div style="text-align:center;padding:24px 10px"><div style="font-weight:700;font-size:15px">مفيش أوردرات في اليوم ده</div><div style="color:var(--muted);font-size:12.5px;margin-top:5px">'+dL(t)+'</div></div></div>';return}
   b.innerHTML=dateBar+
     '<div class="card hero" style="padding:13px"><div class="lbl">مبيعات اليوم</div><div class="big num">'+f2(r.sales)+'<small>ج.م</small></div>'+
-      '<div class="g"><div><span>أوردرات</span><b class="num">'+itg(r.count)+'</b></div><div><span>متوسط</span><b class="num">'+f2(avg)+'</b></div><div><span>توصيل</span><b class="num">'+f2(r.delivery)+'</b></div></div></div>'+
+      '<div class="g"><div><span>أوردرات</span><b class="num">'+itg(r.all_count||r.count)+'</b>'+(canc?'<i style="font-style:normal;font-size:10px;color:rgba(255,255,255,.6)">منهم '+itg(canc)+' ملغي</i>':'')+'</div><div><span>متوسط</span><b class="num">'+f2(avg)+'</b></div><div><span>توصيل</span><b class="num">'+f2(r.delivery)+'</b></div></div></div>'+
     '<div class="card"><div class="ch"><h2>حالات الأوردرات</h2></div>'+
       (r.statuses.length?r.statuses.map(s=>'<div class="kv"><span class="k">'+esc(stL(s.status))+'</span><b class="num">'+itg(s.n)+'</b></div>').join(''):'<div class="empty">مفيش أوردرات</div>')+'</div>'+
     '<div class="card"><div class="ch"><h2>الأصناف</h2></div>'+
