@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="frame-ancestors 'none'">
 <title>FastBreak | متابعة المطعم</title>
 <meta name="description" content="متابعة أوردرات وتقارير مطعم FastBreak">
 <meta name="theme-color" content="#0E3B33">
@@ -166,6 +165,8 @@ function tL(ts){if(!ts)return '';try{return new Intl.DateTimeFormat('ar-EG-u-nu-
 const ST={new:'جديد',preparing:'بيتجهز',ready:'جاهز',delivered:'اتسلّم',done:'اتسلّم',completed:'اتسلّم',cancelled:'ملغي',canceled:'ملغي',rejected:'مرفوض',out_for_delivery:'في الطريق',onway:'في الطريق',on_way:'في الطريق',pending:'مستني'};
 const stL=s=>ST[s]||s||'—';
 const STQ={delivered:'done',cancelled:'canceled'};
+const NONSALE=['canceled','cancelled','rejected','deleted','refunded','ملغي','مرفوض'];
+const isSaleRow=r=>NONSALE.indexOf(String(r&&r.status))<0;;
 const stC=s=>/cancel|reject|ملغي|مرفوض/.test(String(s))?'red':/deliver|done|complete|اتسلّم/.test(String(s))?'grey':'gold';
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(m){const e=document.createElement('div');e.className='toast';e.textContent=m;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)}
@@ -282,14 +283,17 @@ function renderOrders(reset){
   loadOrders(!o.rows.length);
 }
 async function loadOrders(fresh){
-  const o=S.orders;if(o.loading)return;o.loading=true;
+  const o=S.orders;if(o.loading&&!fresh)return;o.loading=true;
+  const reqId=(o.reqId=(o.reqId||0)+1);
   try{
-    const needC=fresh&&!stFilter;
-    const [r,rc]=await Promise.all([
+    const needC=fresh&&!stFilter, ckey=JSON.stringify([o.from,o.to,o.q]);
+    const cReq=(needC&&o.cancelKey!==ckey)?NONSALE.map(s=>call('fb_orders_page',{p_from:o.from||null,p_to:o.to||null,p_q:o.q||null,p_status:s,p_limit:1,p_offset:0}).then(x=>Number(x.total||0)).catch(()=>null)):[];
+    const [r,...cRes]=await Promise.all([
       call('fb_orders_page',{p_from:o.from||null,p_to:o.to||null,p_q:o.q||null,p_status:(STQ[stFilter]||stFilter)||null,p_limit:/^\d+$/.test((o.q||'').trim().replace(/^#/,''))?100:25,p_offset:fresh?0:o.offset}),
-      needC?call('fb_orders_page',{p_from:o.from||null,p_to:o.to||null,p_q:o.q||null,p_status:'canceled',p_limit:1,p_offset:0}).catch(()=>null):Promise.resolve(null)
+      ...cReq
     ]);
-    o.cancel_total=needC&&rc?Number(rc.total||0):0;
+    if(reqId!==o.reqId)return;
+    if(cReq.length){o.cancelKey=ckey;o.cancel_total=cRes.some(x=>x===null)?null:cRes.reduce((a,b)=>a+b,0)}else if(stFilter){o.cancel_total=0;o.cancelKey=null}
     o.rows=fresh?r.rows:o.rows.concat(r.rows);o.total=r.total;o.offset=o.rows.length;o.done=o.rows.length>=r.total||r.rows.length<25;o.sum=r.sum;o.cancel_count=r.cancel_count||0;o.cancel_sum=r.cancel_sum||0;
     S.online=true;S.lastOk=Date.now();head();paintOrders();
   }catch(e){S.online=false;head();document.getElementById('ol').innerHTML='<div class="err" style="margin:13px">مفيش اتصال — '+esc(e.message)+'</div>'}
@@ -300,11 +304,13 @@ function paintOrders(){
   const qn=(o.q||'').trim().replace(/^#/,''), numOnly=/^\d+$/.test(qn);
   const list=numOnly?o.rows.filter(x=>String(x.no)===qn):o.rows;
   const isCancel=(STQ[stFilter]||stFilter)==='canceled'||(STQ[stFilter]||stFilter)==='cancelled';
-  const cc=Number(o.cancel_total||0), saleN=Math.max(0,Number(o.total||0)-cc);
-  const sumNum=list.reduce((a,x)=>a+Number(x.total||0),0);
+  const ccKnown=o.cancel_total!==null&&o.cancel_total!==undefined;
+  const cc=ccKnown?Number(o.cancel_total):0, saleN=Math.max(0,Number(o.total||0)-cc);
+  const sumNum=list.filter(isSaleRow).reduce((a,x)=>a+Number(x.total||0),0);
+  const ctag=ccKnown?itg(cc):'؟';
   const head_=numOnly
     ? '<div style="display:flex;gap:6px;padding:0 13px 7px;font-size:11.5px;color:var(--muted);flex-wrap:wrap"><span>'+itg(list.length)+' أوردر برقم '+esc(qn)+'</span>'+(list.length?'<span>•</span><span>إجمالي '+f2(sumNum)+' ج.م</span>':'')+'</div>'
-    : '<div style="display:flex;gap:6px;padding:0 13px 7px;font-size:11.5px;color:var(--muted);flex-wrap:wrap"><span>'+itg(isCancel?o.total:saleN)+' أوردر</span><span>•</span>'+(isCancel?'<span>مش داخل في المبيعات</span>':'<span>مبيعات '+f2(o.sum||0)+' ج.م</span>')+(cc&&!isCancel?'<span>•</span><span>منهم '+itg(cc)+' ملغي</span>':'')+'</div>';
+    : '<div style="display:flex;gap:6px;padding:0 13px 7px;font-size:11.5px;color:var(--muted);flex-wrap:wrap"><span>'+itg(isCancel?o.total:saleN)+' أوردر</span><span>•</span>'+(isCancel?'<span>مش داخل في المبيعات</span>':'<span>مبيعات '+f2(o.sum||0)+' ج.م</span>')+((cc>0||!ccKnown)&&!isCancel?'<span>•</span><span>منهم '+ctag+' ملغي</span>':'')+'</div>';
   const rows=list.map(x=>{
     const items=(x.items||[]).slice(0,3).map(i=>i.name).join(' + ');
     return '<div class="row" onclick="openOrder(\''+x.id+'\')"><div class="gr">'+
@@ -313,7 +319,7 @@ function paintOrders(){
       '<div style="margin-top:3px"><span class="bdg '+stC(x.status)+'">'+esc(stL(x.status))+'</span></div></div>'+
       '<div class="amt num">'+f2(x.total)+'<small>'+tL(x.at)+'</small></div></div>'}).join('');
   const empty=numOnly?('مفيش أوردر برقم '+esc(qn)+(o.done?'':' في آخر '+itg(o.rows.length)+' أوردر')):'مفيش أوردرات في الفترة دي';
-  const hint=o.q?'<div class="fn" style="padding:0 13px 8px;color:var(--muted)">بتدور على رقم أوردر؟ اكتب الرقم لوحده</div>':'';
+  const hint=numOnly?'<div class="fn" style="padding:0 13px 8px;color:var(--muted)">بتدور على رقم أوردر؟ اكتب الرقم لوحده</div>':'';
   document.getElementById('ol').innerHTML=hint+head_+'<div class="card tight">'+(rows||'<div class="empty">'+empty+'</div>')+'</div>'+
     (o.done||numOnly?'':'<div style="padding:0 13px 15px"><button class="btn gh" onclick="loadOrders(false)">حمّل أكتر</button></div>')+'<div class="fn">الأوردرات شاملة الملغي · المبيعات من غير الملغي</div>';
 }
@@ -378,7 +384,8 @@ async function renderMonth(ref){
   let mCancel=0;try{const rc=await call('fb_orders_page',{p_from:r.from,p_to:r.to,p_q:null,p_status:'canceled',p_limit:1,p_offset:0});mCancel=Number(rc.total||0)}catch(e){}
   const avg=r.count?r.sales/r.count:0;
   const df=Number(r.prev.sales)?((Number(r.sales)-Number(r.prev.sales))/Number(r.prev.sales))*100:null;
-  const mx=Math.max.apply(null,r.days.map(d=>Number(d.v)).concat([1]));
+  const mdays=[];{let dd=r.from;const end=r.to;let g=0;while(dd&&end&&dd<=end&&g++<40){const hit=(r.days||[]).filter(x=>String(x.d).slice(0,10)===dd)[0];mdays.push({d:dd,v:hit?Number(hit.v):0});dd=addD(dd,1)}}
+  const mx=Math.max.apply(null,mdays.map(d=>Number(d.v)).concat([1]));
   const mi=Math.max.apply(null,r.items.map(i=>Number(i.qty)).concat([1]));
   const pr=mo===1?(y-1)+'-12':y+'-'+String(mo-1).padStart(2,'0');
   const nx=mo===12?(y+1)+'-01':y+'-'+String(mo+1).padStart(2,'0');
@@ -394,8 +401,8 @@ async function renderMonth(ref){
       (df===null?'':'<div class="dl '+(df>=0?'up':'down')+'">'+(df>=0?'▲':'▼')+' '+f2(Math.abs(df))+'% عن الشهر اللي فات</div>')+
       '<div class="g"><div><span>أوردرات</span><b class="num">'+itg(Number(r.count)+mCancel)+'</b>'+(mCancel?'<i style="font-style:normal;font-size:10px;color:rgba(255,255,255,.6)">منهم '+itg(mCancel)+' ملغي</i>':'')+'</div><div><span>متوسط</span><b class="num">'+f2(avg)+'</b></div><div><span>توصيل</span><b class="num">'+f2(r.delivery)+'</b></div></div></div>'+
     '<div class="card"><div class="ch"><h2>يوم بيوم</h2><span class="bdg gold">أعلى يوم '+f2(mx)+'</span></div><div class="bars">'+
-      r.days.map(d=>'<div class="b'+(d.d===t?' hi':'')+'" style="height:'+Math.max(3,Math.round(Number(d.v)/mx*58))+'px" title="'+dS(d.d)+': '+f2(d.v)+'">'+(Number(d.v)===Number(mx)?'<i class="bv">'+itg(d.v)+'</i>':'')+'</div>').join('')+'</div>'+
-      '<div class="bd">'+r.days.map((d,i)=>{const n=r.days.length;return '<span>'+(i===0||i===Math.floor((n-1)/3)||i===Math.floor(2*(n-1)/3)||i===n-1?dS(d.d):'')+'</span>'}).join('')+'</div></div>'+
+      mdays.map(d=>'<div class="b'+(d.d===t?' hi':'')+'" style="height:'+(Number(d.v)?Math.max(3,Math.round(Number(d.v)/mx*58)):2)+'px" title="'+dS(d.d)+': '+f2(d.v)+'">'+(Number(d.v)===Number(mx)&&Number(d.v)>0?'<i class="bv">'+itg(d.v)+'</i>':'')+'</div>').join('')+'</div>'+
+      '<div class="bd">'+mdays.map((d,i)=>{const n=mdays.length;return '<span>'+(i===0||i===Math.floor((n-1)/3)||i===Math.floor(2*(n-1)/3)||i===n-1?dS(d.d):'')+'</span>'}).join('')+'</div></div>'+
     '<div class="card"><div class="ch"><h2>الأكثر طلبًا</h2></div>'+
       (r.items.length?r.items.map(i=>'<div style="margin-bottom:7px"><div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:2px"><span>'+esc(i.name)+' </span><b class="num">'+qf(i.qty)+' وحدة · '+f2(i.total)+'</b></div>'+
         '<div class="bar"><i style="width:'+Math.round(Number(i.qty)/mi*100)+'%"></i></div></div>').join(''):'<div class="empty">مفيش بيانات</div>')+'</div>'+
@@ -465,6 +472,7 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e});
 function setOnline(ok,kind){S.online=ok;if(!ok)S.errKind=kind||S.errKind||'net';head()}
 async function tick(){
   if(document.hidden||!S.token)return;
+  let changed=false;
   try{
     if(S.view==='orders'){
       const o=S.orders;
@@ -472,17 +480,20 @@ async function tick(){
       const newest=r.rows.length?r.rows[0].id:null;
       const had=o.rows.length?o.rows[0].id:null;
       if(newest!==had||r.total!==o.total){
+        changed=true;
         const grew=r.rows.length>o.rows.length||(newest&&newest!==had);
         o.rows=r.rows;o.total=r.total;o.offset=r.rows.length;o.done=o.rows.length>=r.total;o.sum=r.sum;o.cancel_count=r.cancel_count||0;o.cancel_sum=r.cancel_sum||0;if(!stFilter){try{const rc=await call('fb_orders_page',{p_from:o.from||null,p_to:o.to||null,p_q:o.q||null,p_status:'canceled',p_limit:1,p_offset:0});o.cancel_total=rc.total||0}catch(e){}}paintOrders();
         if(grew&&had){toast('وصل أوردر جديد');const el=document.getElementById('ol');if(el){el.style.transition='background .25s';el.style.background='#FCF0D8';setTimeout(()=>{el.style.background=''},1500)}}
       }
     }else if(S.view==='home'){
       const h=await call('fb_home');
-      const changed=!S.home||S.home.today.count!==h.today.count||Number(S.home.today.sales)!==Number(h.today.sales);
+      const hChanged=!S.home||S.home.today.count!==h.today.count||Number(S.home.today.sales)!==Number(h.today.sales);
+      if(hChanged)changed=true;
       S.home=h;S.lastOrderAt=h.last_order_at;
-      if(changed)renderHome();else head();
+      if(hChanged)renderHome();else head();
     }
     S.lastOk=Date.now();setOnline(true);
+    liveDelay=changed?5000:Math.min(20000,liveDelay*2);
   }catch(e){setOnline(false,(e&&e.name==='TypeError')?'net':'server')}
 }
 let liveDelay=5000;
